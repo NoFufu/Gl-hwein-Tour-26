@@ -29,6 +29,8 @@ export interface ReviewStore {
   /** Allen sagen, an welchem Stand die Truppe gerade ist. */
   shareHere(standId: string, by: string): void;
   onHere(listener: (standId: string, by: string) => void): () => void;
+  /** Zuletzt gesetzter Stand der Gruppe aus der Datenbank, für alle, die später dazukommen. null = keiner oder zu alt. */
+  getHere(): Promise<{ standId: string; by: string } | null>;
   status(): SyncStatus;
   onStatus(listener: (s: SyncStatus) => void): () => void;
   /** Wartende Änderungen jetzt senden. */
@@ -143,6 +145,7 @@ function localStore(profile: () => Profile): ReviewStore {
     subscribe(onChange) { listeners.add(onChange); return () => listeners.delete(onChange); },
     shareHere() {},
     onHere() { return () => {}; },
+    async getHere() { return null; },
     status: () => ({ online: true, pending: 0, error: '' }),
     onStatus() { return () => {}; },
     flush: async () => {},
@@ -335,7 +338,21 @@ async function liveStore(url: string, key: string, group: string, profile: () =>
       const poll = setInterval(focus, 60_000);
       return () => { listeners.delete(onChange); clearInterval(poll); document.removeEventListener('visibilitychange', focus); };
     },
-    shareHere(standId, by) { here = { standId, by }; send('here', here); },
+    shareHere(standId, by) {
+      here = { standId, by }; send('here', here);
+      // Auch speichern: Wer die App erst später öffnet, sieht so den aktuellen Stand, selbst wenn gerade niemand online ist.
+      db.from('group_here').upsert({ group_code: group, stand_id: standId, by_name: by.slice(0, 30), updated_at: new Date().toISOString() }).then(() => {}, () => {});
+    },
+    async getHere() {
+      try {
+        const { data, error } = await db.from('group_here').select('*').eq('group_code', group).abortSignal(timeout(8000)).maybeSingle();
+        if (error || !data) return null;
+        // Nach 12 Stunden ist die Tour vorbei, dann zählt der alte Stand nicht mehr.
+        if (Date.now() - new Date(data.updated_at).getTime() > 12 * 3600_000) return null;
+        if (!here) here = { standId: data.stand_id, by: data.by_name || '' };
+        return { standId: data.stand_id, by: data.by_name || '' };
+      } catch { return null; }
+    },
     onHere(listener) { hereListeners.add(listener); return () => hereListeners.delete(listener); },
     status: () => status,
     onStatus(listener) { statusListeners.add(listener); return () => statusListeners.delete(listener); },

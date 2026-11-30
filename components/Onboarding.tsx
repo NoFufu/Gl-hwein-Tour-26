@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Copy, MoreVertical, Plus, PlusSquare, Share, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ClipboardPaste, Copy, MoreVertical, Plus, PlusSquare, Share, Users } from 'lucide-react';
 import { asset } from '../lib/asset';
 import { photoCredit } from '../lib/data';
 import { useInstall } from './Guide';
@@ -32,6 +32,28 @@ export default function Onboarding({ invited, suggested, onName, onJoin, onCreat
 
   // Schon als App vom Home-Bildschirm geöffnet: der Hinweis ist erledigt.
   useEffect(() => { if (env.standalone) setStep(s => (s === 0 ? 1 : s)); }, [env.standalone]);
+
+  // iPhone: Die App vom Home-Bildschirm hat eigenen Speicher und startet ohne den Einladungslink.
+  // Damit sie trotzdem in der richtigen Gruppe landet, bekommt sie den Code in ihre Start-Adresse.
+  useEffect(() => {
+    if (!invited || !env.ios || env.standalone) return;
+    const start = `${location.origin}${location.pathname}?g=${encodeURIComponent(invited)}`;
+    try { history.replaceState(null, '', `${location.pathname}?g=${encodeURIComponent(invited)}`); } catch {}
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (!link) return;
+    const base = new URL(link.href, location.href);
+    fetch(base.href).then(r => r.json()).then(m => {
+      const icons = (m.icons || []).map((i: { src: string }) => ({ ...i, src: new URL(i.src, base).href }));
+      const scope = new URL(m.scope || './', base).href;
+      const blob = new Blob([JSON.stringify({ ...m, id: scope, start_url: start, scope, icons })], { type: 'application/manifest+json' });
+      link.href = URL.createObjectURL(blob);
+    }).catch(() => {});
+  }, [invited, env.ios, env.standalone]);
+
+  async function pasteCode() {
+    try { const t = (await navigator.clipboard.readText()).trim().toUpperCase(); if (t) setCode(t.match(/[A-Z0-9-]{6,40}/)?.[0] || t); } catch {}
+  }
+  const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
 
   async function run(task: () => Promise<string | void>) {
     setBusy(true); setError('');
@@ -83,6 +105,11 @@ export default function Onboarding({ invited, suggested, onName, onJoin, onCreat
               <li><span>3</span><p>Oben rechts auf <b>Hinzufügen</b>, dann die App vom Home-Bildschirm öffnen</p></li>
             </ol>
             <p className="onboard-note">Die App vom Home-Bildschirm startet frisch. Dort trägst du deinen Namen ein.</p>
+            {invited && <div className="onboard-code-card">
+              <small>Dein Gruppencode</small>
+              <strong className="tabular">{invited}</strong>
+              <button type="button" className="link-btn" onClick={() => navigator.clipboard?.writeText(invited).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }, () => {})}>{copied ? <><Check size={14} /> Kopiert</> : <><Copy size={14} /> Kopieren, falls die App ihn nicht kennt</>}</button>
+            </div>}
           </> : env.canInstall ? <button type="button" className="btn primary wide" onClick={inst.install}>App installieren</button>
           : env.android ? <ol className="onboard-how">
             <li><span>1</span><p>Oben rechts in Chrome auf <MoreVertical size={16} className="inline-icon" /> tippen</p></li>
@@ -122,6 +149,7 @@ export default function Onboarding({ invited, suggested, onName, onJoin, onCreat
           {mode === 'join' && <form className="onboard-step" onSubmit={submitJoin}>
             <label htmlFor="onboard-code" className="onboard-label">Gruppencode</label>
             <input id="onboard-code" className="onboard-input code" value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="GLUEH-XXXXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="go" />
+            {canPaste && !code.trim() && <button type="button" className="link-btn" onClick={pasteCode}><ClipboardPaste size={14} /> Code einfügen</button>}
             {error && <p className="form-error" role="alert">{error}</p>}
             <button type="submit" className="btn primary wide" disabled={busy || code.trim().length < 6}>{busy ? 'Einen Moment …' : 'Beitreten'} {!busy && <ArrowRight size={18} />}</button>
             <button type="button" className="link-btn" onClick={() => pick('create')}>Lieber eine eigene Gruppe erstellen</button>
