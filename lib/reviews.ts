@@ -58,7 +58,12 @@ export interface ReviewStore {
   removeReviews(ids: string[]): Promise<void>;
   /** Admin: alle Bewertungen, Events und den Nasenmeister der Gruppe löschen. Stände und Admin bleiben. */
   resetGroup(): Promise<void>;
+  /** Nur Levi (Admin von LEVI-TOUR26): alle Gruppen in der Datenbank. */
+  listAllGroups(): Promise<GroupInfo[]>;
+  /** Nur Levi: eine andere Gruppe mit allen Daten löschen. */
+  deleteGroup(code: string): Promise<void>;
 }
+export type GroupInfo = { code: string; createdAt: string | null; reviews: number; people: number; lastActivity: string | null };
 
 const GROUP_KEY = 'glueh26-group';
 /** Gruppencode aus dem Einladungslink (#g=CODE) oder aus dem Speicher. */
@@ -159,6 +164,8 @@ function localStore(profile: () => Profile): ReviewStore {
     renameAuthor: async () => {},
     removeReviews: async () => { throw Error('Löschen gibt es nur mit gemeinsamer Datenbank.'); },
     resetGroup: async () => { throw Error('Löschen gibt es nur mit gemeinsamer Datenbank.'); },
+    listAllGroups: async () => [],
+    deleteGroup: async () => { throw Error('Löschen gibt es nur mit gemeinsamer Datenbank.'); },
   };
 }
 const toReview = (standId: string, r: Rating, p: Profile): Review => ({
@@ -430,6 +437,16 @@ async function liveStore(url: string, key: string, group: string, profile: () =>
       kvSet(CACHE, []).catch(() => {});
       announce(); send('meta', {});
       listeners.forEach(l => l()); metaListeners.forEach(l => l());
+    },
+    async listAllGroups() {
+      const { data, error } = await db.rpc('owner_list_groups').abortSignal(timeout(15000));
+      if (error) throw Error(/owner_list_groups|PGRST202/i.test(error.message) ? 'Die Funktion fehlt noch in Supabase. Bitte supabase/gruppen-verwalten.sql im SQL Editor ausführen.' : explainError(error));
+      return ((data || []) as { code: string; created_at: string | null; reviews: number; people: number; last_activity: string | null }[])
+        .map(g => ({ code: g.code, createdAt: g.created_at, reviews: Number(g.reviews), people: Number(g.people), lastActivity: g.last_activity }));
+    },
+    async deleteGroup(code) {
+      const { error } = await db.rpc('owner_delete_group', { target: code }).abortSignal(timeout(15000));
+      if (error) throw Error(/owner_delete_group|PGRST202/i.test(error.message) ? 'Die Funktion fehlt noch in Supabase. Bitte supabase/gruppen-verwalten.sql im SQL Editor ausführen.' : error.message);
     },
   };
 }
