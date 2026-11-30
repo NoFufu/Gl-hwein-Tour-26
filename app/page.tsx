@@ -607,7 +607,7 @@ export default function Home() {
 
         {!gate && view === 'admin' && isAdmin && store && <>
           <PageHead label="Nur für Admins" title="Admin" sub="Events erscheinen sofort bei allen in der Gruppe. Änderungen an Ständen sehen alle beim nächsten Laden." />
-          <AdminView store={store} stands={stands} adminKey={adminKey} adminName={profile.name} currentId={now} events={events} people={people.some(x => x.id === profile.id) ? people : [{ id: profile.id, name: profile.name }, ...people]} meta={meta} reviews={reviews}
+          <AdminView group={group} store={store} stands={stands} adminKey={adminKey} adminName={profile.name} currentId={now} events={events} people={people.some(x => x.id === profile.id) ? people : [{ id: profile.id, name: profile.name }, ...people]} meta={meta} reviews={reviews}
             onStandsSaved={() => loadStands(store, group)} onReviewsChanged={() => { refresh(store); store.getMeta().then(setMeta, () => {}); store.listEvents().then(setEvents, () => {}); }} notify={notify} />
           <button type="button" className="link-btn" onClick={leaveAdmin}>Admin auf diesem Handy abmelden</button>
         </>}

@@ -1,9 +1,9 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Beer, ChevronDown, Clock, Copy, ImagePlus, LoaderCircle, LocateFixed, Megaphone, Navigation, Pencil, Plus, RotateCcw, Trash2, Trophy, TriangleAlert, X } from 'lucide-react';
 import { defaultStands, fallbackImage, formatScore, stopNumber, type Stand } from '../lib/data';
 import { preparePhoto } from '../lib/storage';
-import { average, type EventKind, type GroupEvent, type GroupMeta, type Review, type ReviewStore } from '../lib/reviews';
+import { average, HOME_GROUP, type EventKind, type GroupInfo, type GroupEvent, type GroupMeta, type Review, type ReviewStore } from '../lib/reviews';
 import Avatar from './ui/Avatar';
 import { eventIcons } from './EventBanner';
 
@@ -16,8 +16,8 @@ const kinds: { id: EventKind; label: string; icon: typeof Clock }[] = [
 ];
 const timeFmt = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
 
-export default function AdminView({ store, stands, adminKey, adminName, currentId, events, people, meta, reviews, onStandsSaved, onReviewsChanged, notify }: {
-  store: ReviewStore; stands: Stand[]; adminKey: string; adminName: string; currentId: string; events: GroupEvent[];
+export default function AdminView({ group, store, stands, adminKey, adminName, currentId, events, people, meta, reviews, onStandsSaved, onReviewsChanged, notify }: {
+  group: string; store: ReviewStore; stands: Stand[]; adminKey: string; adminName: string; currentId: string; events: GroupEvent[];
   people: { id: string; name: string }[]; meta: GroupMeta; reviews: Review[];
   onStandsSaved: () => void; onReviewsChanged: () => void; notify: (msg: string) => void;
 }) {
@@ -137,6 +137,7 @@ export default function AdminView({ store, stands, adminKey, adminName, currentI
 
       <MembersCard store={store} stands={stands} reviews={reviews} meta={meta} notify={notify} onChanged={onReviewsChanged} />
       <DangerCard store={store} reviews={reviews} notify={notify} onChanged={onReviewsChanged} />
+      {group === HOME_GROUP && <AllGroupsCard store={store} notify={notify} />}
 
       {editing && <StandEditor stand={editing} isNew={!stands.some(s => s.id === editing.id)} store={store} notify={notify}
         onClose={() => setEditing(null)}
@@ -305,6 +306,59 @@ function DangerCard({ store, reviews, notify, onChanged }: { store: ReviewStore;
               </div>
             </form>}
       </div>
+    </section>
+  );
+}
+
+const dayFmt = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+/** Nur in Levis Runde: alle Gruppen in der Datenbank, Testgruppen mit zwei Tipps weg. */
+function AllGroupsCard({ store, notify }: { store: ReviewStore; notify: (m: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<GroupInfo[] | null>(null);
+  const [error, setError] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState('');
+  const load = useCallback(async () => {
+    setError('');
+    try { setList(await store.listAllGroups()); } catch (e) { setError(e instanceof Error ? e.message : 'Laden hat nicht geklappt.'); }
+  }, [store]);
+  useEffect(() => { if (open && !list) load(); }, [open, list, load]);
+  async function remove(code: string) {
+    setBusy(code);
+    try { await store.deleteGroup(code); setList(l => l?.filter(g => g.code !== code) ?? null); notify(`Gruppe ${code} gelöscht.`); }
+    catch (e) { notify(e instanceof Error ? e.message : 'Löschen hat nicht geklappt.'); }
+    finally { setBusy(''); setConfirm(''); }
+  }
+  const others = list?.filter(g => g.code !== HOME_GROUP) ?? [];
+  return (
+    <section className="card admin-card">
+      <button type="button" className="card-head card-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <h2>Alle Gruppen</h2>
+        <span className="muted small">{list ? `${others.length} andere` : 'Anzeigen'} <ChevronDown size={16} style={{ transform: open ? 'rotate(180deg)' : undefined }} /></span>
+      </button>
+      {open && <div className="admin-body">
+        <p className="muted">Alle Gruppen, die jemand erstellt hat. Testgruppen ohne Bewertungen kannst du gefahrlos löschen. Deine Runde LEVI-TOUR26 ist hier geschützt.</p>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        {!list && !error && <p className="muted"><LoaderCircle className="spin" size={15} /> Lädt …</p>}
+        {list && !others.length && <p className="muted">Es gibt keine anderen Gruppen.</p>}
+        {others.length > 0 && <ul className="group-list">
+          {others.map(g => (
+            <li key={g.code}>
+              <div className="group-list-main">
+                <strong className="tabular">{g.code}</strong>
+                <small className="muted">{g.reviews ? `${g.reviews} Bewertungen · ${g.people} Leute` : 'Leer'}{g.lastActivity ? ` · zuletzt ${dayFmt.format(new Date(g.lastActivity))}` : ''}</small>
+              </div>
+              {confirm === g.code
+                ? <div className="group-list-actions">
+                    <button type="button" className="btn ghost small" onClick={() => setConfirm('')}>Nein</button>
+                    <button type="button" className="btn danger small" disabled={busy === g.code} onClick={() => remove(g.code)}>{busy === g.code ? <LoaderCircle className="spin" size={15} /> : <Trash2 size={15} />} Löschen</button>
+                  </div>
+                : <button type="button" className="icon-btn" aria-label={`Gruppe ${g.code} löschen`} onClick={() => setConfirm(g.code)}><Trash2 size={17} /></button>}
+            </li>
+          ))}
+        </ul>}
+        {list && <button type="button" className="link-btn" onClick={() => { setList(null); }}><RotateCcw size={13} /> Neu laden</button>}
+      </div>}
     </section>
   );
 }
