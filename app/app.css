@@ -308,6 +308,9 @@ dialog::backdrop { background: rgba(8, 5, 10, .7); backdrop-filter: blur(6px); -
 .rating-field legend { width: 100%; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
 .rating-field legend > svg { color: var(--amber); }
 .rating-field legend span { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--muted); }
+.rating-field.missing legend, .rating-field.missing legend span { color: rgb(var(--berry-rgb)); }
+.rating-field.missing .rating-options label { border-color: rgb(var(--berry-rgb)); }
+.sheet-footer .footer-error { margin: 0 0 8px; text-align: center; }
 .rating-options { display: flex; gap: 6px; }
 .rating-options label { position: relative; flex: 1; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s; }
 .rating-options label.chosen { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }

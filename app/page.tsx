@@ -150,6 +150,8 @@ export default function Home() {
     const offChange = s.subscribe(() => { refresh(s); s.listEvents().then(setEvents, () => {}); });
     setSync(s.status());
     const offStatus = s.onStatus(setSync);
+    // Stand der Gruppe übernehmen, den jemand gesetzt hat, während dieses Handy zu war.
+    s.getHere().then(h => { if (h && stands.some(x => x.id === h.standId)) { setCurrent(h.standId); saveCurrent(h.standId); setSelected(h.standId); } }, () => {});
     const offHere = s.onHere((id, by) => {
       if (!stands.some(x => x.id === id)) return;
       setCurrent(id); saveCurrent(id); setSelected(id);
@@ -164,7 +166,9 @@ export default function Home() {
       setProfile(p); profileRef.current = p;
       // Neu hier: Einrichtung (Home-Bildschirm, Name, Gruppe) statt Start-Animation und Namensdialog.
       const isNew = !p.name.trim();
-      const fromLink = new URLSearchParams(location.hash.slice(1)).get('g');
+      // Einladung kommt als #g=CODE (geteilter Link) oder ?g=CODE (erster Start vom Home-Bildschirm auf dem iPhone).
+      // ?g= zählt nur bei der Einrichtung: Die Start-Adresse bleibt für immer, ein späterer Gruppenwechsel soll halten.
+      const fromLink = new URLSearchParams(location.hash.slice(1)).get('g') || new URLSearchParams(location.search).get('g');
       if (isNew) setOnboard(true);
       try {
         const t = localStorage.getItem(THEME_KEY);
@@ -412,7 +416,7 @@ export default function Home() {
       <a className="skip-link" href="#inhalt">Zum Inhalt springen</a>
       <BackgroundScene palette={themeById(theme).scene} />
       {intro && <Intro slogan={slogans[slogan]} onDone={finishIntro} />}
-      {onboard && <Onboarding invited={invited} suggested={HOME_GROUP} onName={nameFromOnboarding} onJoin={joinFromOnboarding} onCreate={createGroup} onShare={shareInvite} onDone={finishOnboarding} />}
+      {onboard && <Onboarding invited={invited} suggested="" onName={nameFromOnboarding} onJoin={joinFromOnboarding} onCreate={createGroup} onShare={shareInvite} onDone={finishOnboarding} />}
       {(syncProblem || flashLive) && !gate && (
         <button type="button" className={`status-pill ${syncProblem ? 'warn' : 'ok'}`} onClick={() => changeView('group')} role="status">
           {syncProblem ? <WifiOff size={14} /> : <Wifi size={14} />}
