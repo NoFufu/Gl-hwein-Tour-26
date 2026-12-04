@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowUpRight, BookOpen, Camera, Crown, Download, Navigation, KeyRound, Shield, Check, ChevronDown, ChevronRight, Copy, Palette, Images, MapPin, Map, PartyPopper, Star, Trophy, Users, Wifi, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Camera, Crown, Download, Navigation, KeyRound, Shield, Check, ChevronDown, ChevronRight, Copy, Palette, Images, Map, PartyPopper, Star, Trophy, Users, Wifi, WifiOff, X } from 'lucide-react';
 import RatingSheet from '../components/RatingSheet';
 import StandSheet from '../components/StandSheet';
 import Guide from '../components/Guide';
@@ -610,7 +610,7 @@ export default function Home() {
       {view !== 'ranking' && <div className="now-bar" aria-label="Aktueller Stand">
         <button type="button" className="now-info" onClick={() => setPickNext(true)} aria-label={`Jetzt hier: ${nowStand.name}. Stand wechseln`}>
           <span className="now-num">{stopNumber(now)}</span>
-          <span><small><MapPin size={11} /> Jetzt hier · <u>wechseln</u></small><strong>{nowStand.name}</strong></span>
+          <span><small>Jetzt hier · <u>wechseln</u></small><strong>{nowStand.name}</strong></span>
         </button>
         {!ownRated.has(now)
           ? <button type="button" className="btn primary small" onClick={() => startRating(nowStand)}><Star size={15} /> Bewerten</button>
