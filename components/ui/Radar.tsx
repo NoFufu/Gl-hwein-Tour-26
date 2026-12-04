@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 
-/** Netzdiagramm der fünf Kriterien: Gruppe als Fläche, eigene Bewertung als Linie. Wächst beim Öffnen auf. */
+/** Netzdiagramm der Kriterien: Gruppe als Fläche, eigene Bewertung als Linie. Wächst beim Öffnen auf. */
 export default function Radar({ labels, group, own, size = 220 }: { labels: string[]; group: number[]; own?: number[]; size?: number }) {
   const [grow, setGrow] = useState(0);
   useEffect(() => {

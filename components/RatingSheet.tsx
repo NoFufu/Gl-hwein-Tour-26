@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ImagePlus, X, Star, Check, LoaderCircle, Wine, Thermometer, Trees, BadgeEuro, Citrus, TriangleAlert } from 'lucide-react';
+import { Camera, ImagePlus, X, Star, Check, LoaderCircle, Wine, Thermometer, Trees, BadgeEuro, Citrus, Gauge, TriangleAlert } from 'lucide-react';
 import { criteria, stopNumber, type Rating, type Stand, type TourPhoto } from '../lib/data';
 import { preparePhoto } from '../lib/storage';
-const icons=[Wine,Thermometer,Trees,BadgeEuro,Citrus];
+const icons=[Wine,Thermometer,Trees,BadgeEuro,Citrus,Gauge];
 export default function RatingSheet({stand,rating,hint,current,onSwitch,onClose,onSave}:{stand:Stand;rating?:Rating;hint:string;current?:Stand;onSwitch:()=>void;onClose:()=>void;onSave:(r:Rating)=>Promise<void>}) {
  const dialog=useRef<HTMLDialogElement>(null),camera=useRef<HTMLInputElement>(null),gallery=useRef<HTMLInputElement>(null);
- const [values,setValues]=useState(rating?.values||[0,0,0,0,0]),[comment,setComment]=useState(rating?.comment||''),[photos,setPhotos]=useState<TourPhoto[]>(rating?.photos||[]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[missing,setMissing]=useState(false),[processing,setProcessing]=useState(false);
+ const [values,setValues]=useState(criteria.map((_,i)=>rating?.values[i]||0)),[comment,setComment]=useState(rating?.comment||''),[photos,setPhotos]=useState<TourPhoto[]>(rating?.photos||[]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[missing,setMissing]=useState(false),[processing,setProcessing]=useState(false);
  useEffect(()=>{const overflow=document.body.style.overflow;document.body.style.overflow='hidden';dialog.current?.showModal();return()=>{dialog.current?.close();document.body.style.overflow=overflow}},[]);
  async function addPhotos(files:FileList|null){if(!files)return;setError('');if(photos.length+files.length>6){setError('Bis zu sechs Fotos passen zu einer Bewertung.');return}setProcessing(true);try{const next=await Promise.all(Array.from(files).map(preparePhoto));setPhotos(p=>[...p,...next])}catch(e){setError(e instanceof Error?e.message:'Foto konnte nicht geöffnet werden.')}finally{setProcessing(false);if(camera.current)camera.current.value='';if(gallery.current)gallery.current.value=''}}
  async function submit(e:React.FormEvent){e.preventDefault();if(values.some(v=>!v)){const open=values.filter(v=>!v).length;setMissing(true);setError(open===1?'Eine Kategorie fehlt noch. Sie ist rot markiert.':`${open} Kategorien fehlen noch. Sie sind rot markiert.`);requestAnimationFrame(()=>dialog.current?.querySelector('.rating-field.missing')?.scrollIntoView({behavior:'smooth',block:'center'}));return}setMissing(false);setBusy(true);setError('');try{await onSave({values,comment:comment.trim(),photos,updated:new Date().toISOString()});onClose()}catch{setError('Speichern war nicht möglich. Dein Entwurf bleibt geöffnet. Bitte erneut versuchen.')}finally{setBusy(false)}}

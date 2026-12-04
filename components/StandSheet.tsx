@@ -24,7 +24,7 @@ export default function StandSheet({ stand, reviews, ownId, nasenId, isCurrent, 
     return () => { el?.close(); document.body.style.overflow = overflow; };
   }, []);
   const avg = average(reviews.map(r => average(r.values)));
-  const perCriterion = criteria.map((_, i) => average(reviews.map(r => r.values[i])));
+  const perCriterion = criteria.map((_, i) => average(reviews.map(r => r.values[i]).filter(v => v > 0)));
   const own = reviews.find(r => r.authorId === ownId);
   const sorted = [...reviews].sort((a, b) => (a.authorId === ownId ? -1 : b.authorId === ownId ? 1 : b.updated.localeCompare(a.updated)));
 
@@ -48,7 +48,7 @@ export default function StandSheet({ stand, reviews, ownId, nasenId, isCurrent, 
               <span>{reviews.length === 0 ? 'Noch keine Bewertung' : reviews.length === 1 ? '1 Bewertung' : `${reviews.length} Bewertungen`}</span>
             </div>
           </div>
-          {reviews.length > 0 && <div className="radar-wrap"><Radar labels={criteria} group={perCriterion} own={own?.values} />{own && <p className="radar-legend"><i className="g" /> Gruppe <i className="o" /> Du</p>}</div>}
+          {reviews.length > 0 && <div className="radar-wrap"><Radar labels={criteria} group={perCriterion} own={own && own.values.length === criteria.length ? own.values : undefined} />{own && <p className="radar-legend"><i className="g" /> Gruppe <i className="o" /> Du</p>}</div>}
           {reviews.length > 0 && (
             <ul className="criteria-bars">
               {criteria.map((c, i) => (
@@ -74,7 +74,7 @@ export default function StandSheet({ stand, reviews, ownId, nasenId, isCurrent, 
                 <div><strong>{r.author}{r.authorId === nasenId && <NoseBadge />}{r.authorId === ownId && <span className="you">Du</span>}</strong><time dateTime={r.updated}>{dateFmt.format(new Date(r.updated))}</time></div>
                 <span className="review-score">{formatScore(average(r.values))}</span>
               </header>
-              <ul className="chips">{criteria.map((c, i) => <li key={c}>{c} <b>{r.values[i]}</b></li>)}</ul>
+              <ul className="chips">{criteria.map((c, i) => <li key={c}>{c} <b>{r.values[i] ?? '–'}</b></li>)}</ul>
               {r.comment && <p className="review-comment">{r.comment}</p>}
               {r.authorId === ownId && (
                 <div className="review-own">
