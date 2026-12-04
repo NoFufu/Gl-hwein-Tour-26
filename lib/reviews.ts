@@ -36,6 +36,8 @@ export interface ReviewStore {
   listMembers(): Promise<Member[] | null>;
   /** Dieses Handy in der Gruppe eintragen bzw. Namen aktualisieren. Schlägt still fehl, wenn die Tabelle fehlt. */
   registerMember(name: string): Promise<void>;
+  /** Admin: jemanden aus der Gruppe werfen (Eintrag in der Mitgliederliste und seine Bewertungen). */
+  removeMember(id: string): Promise<void>;
   status(): SyncStatus;
   onStatus(listener: (s: SyncStatus) => void): () => void;
   /** Wartende Änderungen jetzt senden. */
@@ -154,6 +156,7 @@ function localStore(profile: () => Profile): ReviewStore {
     async getHere() { return null; },
     listMembers: async () => null,
     registerMember: async () => {},
+    removeMember: async () => { throw Error('Rauswerfen gibt es nur mit gemeinsamer Datenbank.'); },
     status: () => ({ online: true, pending: 0, error: '' }),
     onStatus() { return () => {}; },
     flush: async () => {},
@@ -385,6 +388,15 @@ async function liveStore(url: string, key: string, group: string, profile: () =>
     status: () => status,
     onStatus(listener) { statusListeners.add(listener); return () => statusListeners.delete(listener); },
     flush,
+    async removeMember(id) {
+      const { error: revError } = await db.from('reviews').delete().eq('group_code', group).eq('author_id', id).abortSignal(timeout(15000));
+      if (revError) throw Error(explainError(revError));
+      const { error } = await db.from('group_members').delete().eq('group_code', group).eq('member_id', id).abortSignal(timeout(15000));
+      if (error && !/PGRST205|schema cache/i.test(error.message)) throw Error(explainError(error));
+      kvSet(MEMBERS, ((await kvGet<Member[]>(MEMBERS).catch(() => undefined)) || []).filter(m => m.id !== id)).catch(() => {});
+      announce();
+      listeners.forEach(l => l());
+    },
 
     isAdmin,
     async hasAdmin() { const { data, error } = await db.rpc('group_has_admin').abortSignal(timeout(8000)); if (error) throw error; return data === true; },
