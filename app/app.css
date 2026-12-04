@@ -931,10 +931,10 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 .group-list .icon-btn { color: var(--muted); }
 
 /* Kopfbereich kompakt (Tour-Tag, Dez. 2026): ohne Spruch. „So funktioniert's“ sitzt direkt unter dem Titel,
-   „Design & Tasse“ auf gleicher Höhe unter dem Bild. Die Bildfläche ist nur noch so hoch wie der Bogen. */
+   „Design & Tasse“ auf gleicher Höhe unter dem Bild. Der Knopf sitzt mit Abstand unter dem Bogen, nicht darauf. */
 .hero { align-items: end; min-height: 0; padding-bottom: 8px; }
 .hero-copy { gap: 8px; }
 .hero .how-link { min-height: 36px; font-size: 14px; }
-.hero-cup { height: 186px; }
-.hero-cup .paper-arch { inset: -10px 0 20px -6px; }
+.hero-cup { height: 200px; }
+.hero-cup .paper-arch { inset: -10px 0 34px -6px; }
 .style-chip { bottom: 0; min-height: 34px; }
