@@ -261,6 +261,11 @@ dialog::backdrop { background: rgba(8, 5, 10, .7); backdrop-filter: blur(6px); -
 .sheet-number { position: absolute; left: 20px; bottom: 6px; z-index: 2; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
 .sheet-body { display: grid; gap: 16px; padding: 4px 20px calc(24px + env(safe-area-inset-bottom)); }
 .stand-sheet h2 { font-size: 32px; line-height: 1.05; }
+.stand-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.stand-title-row .icon-btn { flex: none; margin-top: 2px; }
+.rename-stand { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+.rename-stand input { font: 600 22px/1.2 var(--display); min-width: 0; }
+.rename-stand small { grid-column: 1 / -1; }
 .sheet-place { color: var(--muted); margin-top: -10px; }
 .score-panel { display: grid; gap: 14px; padding: 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
 .score-big { display: flex; align-items: center; gap: 14px; }

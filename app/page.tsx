@@ -272,6 +272,16 @@ export default function Home() {
   const allDone = ownRated.size === stands.length;
   const live = store?.mode === 'live';
   const isAdmin = !!adminKey;
+  // Admin benennt einen Stand um. Bewertungen hängen an der Stand-ID, nicht am Namen.
+  async function renameStand(id: string, name: string) {
+    if (!store) return false;
+    try {
+      await store.saveStands(stands.map(x => x.id === id ? { ...x, name } : x));
+      await loadStands(store, group);
+      notify(`Stand heißt jetzt „${name}“.`);
+      return true;
+    } catch (e) { notify(e instanceof Error ? e.message : 'Speichern fehlgeschlagen.'); return false; }
+  }
   const syncProblem = live && (!sync.online || sync.pending > 0);
   const isNose = live && !!meta.nasenmeisterId && meta.nasenmeisterId === profile.id;
   const activeEvent = events.find(e => new Date(e.expiresAt).getTime() > Date.now() && !seen.includes(e.id));
@@ -626,7 +636,7 @@ export default function Home() {
       </nav>
       </div>}
 
-      {openStand && <StandSheet key={openStand.id} stand={openStand} reviews={byStand[openStand.id]} ownId={profile.id} nasenId={meta.nasenmeisterId} isCurrent={openStand.id === now} onHere={() => moveHere(openStand.id)} onRoute={() => startRoute(openStand.id)} onClose={() => setOpenStand(null)} onRate={() => { const s = openStand; setOpenStand(null); startRating(s); }} onDelete={deleteRating} onPhoto={(src, label) => setLightbox({ src, label })} />}
+      {openStand && <StandSheet key={openStand.id} stand={stands.find(x => x.id === openStand.id) ?? openStand} onRename={isAdmin && live && store ? name => renameStand(openStand.id, name) : undefined} reviews={byStand[openStand.id]} ownId={profile.id} nasenId={meta.nasenmeisterId} isCurrent={openStand.id === now} onHere={() => moveHere(openStand.id)} onRoute={() => startRoute(openStand.id)} onClose={() => setOpenStand(null)} onRate={() => { const s = openStand; setOpenStand(null); startRating(s); }} onDelete={deleteRating} onPhoto={(src, label) => setLightbox({ src, label })} />}
       {activeEvent && !gate && <EventBanner key={activeEvent.id} event={activeEvent} stand={activeEvent.standId ? stands.find(x => x.id === activeEvent.standId) : undefined} podium={podium}
         onRoute={id => startRoute(id)} onClose={() => dismissEvent(activeEvent.id)} />}
       {styleOpen && <StyleSheet theme={theme} cup={cup} onTheme={chooseTheme} onCup={chooseCup} onClose={() => setStyleOpen(false)} />}

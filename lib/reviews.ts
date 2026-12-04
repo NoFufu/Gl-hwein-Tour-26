@@ -472,7 +472,10 @@ async function liveStore(url: string, key: string, group: string, profile: () =>
 type StandRow = { group_code: string; id: string; position: number; name: string; place: string; wine: string; description: string; image: string; lng: number; lat: number; updated_at: string };
 function fromStandRow(r: StandRow): Stand {
   const base = defaultStands.find(s => s.id === r.id);
-  return { id: r.id, name: r.name, place: r.place, wine: r.wine, description: r.description, coords: [r.lng, r.lat], image: r.image || base?.image || fallbackImage, sources: base?.sources || [] };
+  const image = r.image || base?.image || fallbackImage;
+  // Vorschaubild und Foto-Credit der Standardliste behalten, solange das Bild gleich ist.
+  const same = !!base && image === base.image;
+  return { id: r.id, name: r.name, place: r.place, wine: r.wine, description: r.description, coords: [r.lng, r.lat], image, sources: base?.sources || [], ...(same ? { thumb: base.thumb, credit: base.credit } : {}) };
 }
 type EventRow = { id: string; kind: EventKind; title: string; body: string; stand_id: string | null; ends_at: string | null; created_by: string; created_at: string; expires_at: string };
 const fromEventRow = (r: EventRow): GroupEvent => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, standId: r.stand_id, endsAt: r.ends_at, createdBy: r.created_by, createdAt: r.created_at, expiresAt: r.expires_at });
