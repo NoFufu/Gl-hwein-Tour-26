@@ -121,6 +121,8 @@ export function saveProfile(profile: Profile) {
 }
 
 export const reviewId = (standId: string, authorId: string) => `${standId}:${authorId}`;
+/** Eine Review ohne Werte trägt nur Fotos: zählt nicht als Bewertung (Ranking, Schnitt, Zähler, CSV). */
+export const isRated = (r: { values: number[] }) => r.values.some(v => v > 0);
 export const average = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0);
 
 /** Nur auf diesem Gerät: eigene Bewertungen aus IndexedDB (Format der ersten Version). */

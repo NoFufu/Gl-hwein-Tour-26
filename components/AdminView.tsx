@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Beer, ChevronDown, Clock, Copy, ImagePlus, LoaderCircle, LocateFixed, Megaphone, Navigation, Pencil, Plus, RotateCcw, Trash2, Trophy, TriangleAlert, X, UserMinus } from 'lucide-react';
 import { defaultStands, fallbackImage, formatScore, stopNumber, type Stand } from '../lib/data';
 import { preparePhoto } from '../lib/storage';
-import { average, HOME_GROUP, type EventKind, type GroupInfo, type GroupEvent, type GroupMeta, type Review, type ReviewStore } from '../lib/reviews';
+import { average, isRated, HOME_GROUP, type EventKind, type GroupInfo, type GroupEvent, type GroupMeta, type Review, type ReviewStore } from '../lib/reviews';
 import Avatar from './ui/Avatar';
 import { eventIcons } from './EventBanner';
 
@@ -228,7 +228,9 @@ function MembersCard({ store, stands, reviews, people, selfId, meta, notify, onC
   for (const p of people) byId[p.id] = { id: p.id, name: p.name, list: [] };
   for (const r of reviews) (byId[r.authorId] ||= { id: r.authorId, name: r.author, list: [] }).list.push(r);
   const members = Object.values(byId).sort((a, b) => a.name.localeCompare(b.name, 'de') || b.list.length - a.list.length);
-  const unrated = members.filter(m => !m.list.length).length;
+  const unrated = members.filter(m => !m.list.some(isRated)).length;
+  // Zeile unter dem Namen: Bewertungen zählen, reine Foto-Einträge extra nennen.
+  const summary = (list: Review[]) => { const n = list.filter(isRated).length, f = list.length - n; return [n ? `${n} ${n === 1 ? 'Bewertung' : 'Bewertungen'}` : 'Keine Bewertung', f ? `${f}× nur Fotos` : ''].filter(Boolean).join(' · '); };
   const standName = (id: string) => stands.find(s => s.id === id)?.name ?? 'Gelöschter Stand';
 
   async function run(task: () => Promise<void>, msg: string) {
@@ -250,7 +252,7 @@ function MembersCard({ store, stands, reviews, people, selfId, meta, notify, onC
             <li key={m.id} className={open === m.id ? 'open' : ''}>
               <button type="button" className="member-row" aria-expanded={open === m.id} onClick={() => toggle(m.id, m.name)}>
                 <Avatar name={m.name} size={34} />
-                <span><strong>{m.name}{m.id === meta.nasenmeisterId && <span aria-label="Nasenmeister"> 👃</span>}</strong><small>{m.list.length ? `${m.list.length} ${m.list.length === 1 ? 'Bewertung' : 'Bewertungen'}` : 'Keine Bewertung'}{m.id === selfId ? ' · Du' : ''}</small></span>
+                <span><strong>{m.name}{m.id === meta.nasenmeisterId && <span aria-label="Nasenmeister"> 👃</span>}</strong><small>{summary(m.list)}{m.id === selfId ? ' · Du' : ''}</small></span>
                 <ChevronDown size={18} />
               </button>
               {open === m.id && <div className="member-body">
@@ -261,7 +263,7 @@ function MembersCard({ store, stands, reviews, people, selfId, meta, notify, onC
                 <ul className="member-reviews">
                   {m.list.map(r => (
                     <li key={r.id}>
-                      <span><strong>{standName(r.standId)}</strong><small>{formatScore(average(r.values))}{r.comment ? ` · „${r.comment.slice(0, 40)}${r.comment.length > 40 ? '…' : ''}“` : ''}{r.photos.length ? ` · ${r.photos.length} Foto${r.photos.length > 1 ? 's' : ''}` : ''}</small></span>
+                      <span><strong>{standName(r.standId)}</strong><small>{isRated(r) ? formatScore(average(r.values)) : 'Nur Fotos'}{r.comment ? ` · „${r.comment.slice(0, 40)}${r.comment.length > 40 ? '…' : ''}“` : ''}{r.photos.length ? ` · ${r.photos.length} Foto${r.photos.length > 1 ? 's' : ''}` : ''}</small></span>
                       {confirm === r.id
                         ? <span className="confirm-inline"><button type="button" className="btn ghost small" onClick={() => setConfirm('')}>Nein</button><button type="button" className="btn danger small" disabled={busy} onClick={() => run(() => store.removeReviews([r.id]), 'Bewertung gelöscht.')}>Löschen</button></span>
                         : <button type="button" className="icon-btn" aria-label={`Bewertung von ${m.name} für ${standName(r.standId)} löschen`} onClick={() => setConfirm(r.id)}><Trash2 size={16} /></button>}

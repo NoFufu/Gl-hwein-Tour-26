@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, LoaderCircle, MapPin, Navigation, Pencil, Star, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, Camera, Check, LoaderCircle, MapPin, Navigation, Pencil, Star, Trash2, X } from 'lucide-react';
 import { criteria, formatScore, stopNumber, type Stand } from '../lib/data';
 import { average, type Review } from '../lib/reviews';
 import Avatar from './ui/Avatar';
@@ -11,14 +11,17 @@ import Radar from './ui/Radar';
 
 const dateFmt = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-export default function StandSheet({ stand, reviews, ownId, nasenId, isCurrent, onRate, onHere, onRoute, onDelete, onPhoto, onClose, onRename }: {
-  stand: Stand; reviews: Review[]; ownId: string; nasenId: string | null; isCurrent: boolean;
+export default function StandSheet({ stand, reviews, photoOnly = [], onPhotos, ownId, nasenId, isCurrent, onRate, onHere, onRoute, onDelete, onPhoto, onClose, onRename }: {
+  stand: Stand; reviews: Review[]; ownId: string;
+  /** Einträge nur mit Fotos, ohne Bewertung. Zählen nicht in Schnitt und Zähler. */
+  photoOnly?: Review[]; onPhotos?: () => void; nasenId: string | null; isCurrent: boolean;
   onRate: () => void; onHere: () => void; onRoute: () => void; onDelete: (review: Review) => Promise<void>; onPhoto: (items: { src: string; label: string }[], index: number) => void; onClose: () => void;
   /** Nur für Admins: Standnamen für die ganze Gruppe ändern. */
   onRename?: (name: string) => Promise<boolean>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [confirming, setConfirming] = useState(false);
+  const [confirmPhotos, setConfirmPhotos] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [newName, setNewName] = useState(stand.name);
   const [savingName, setSavingName] = useState(false);
@@ -41,7 +44,11 @@ export default function StandSheet({ stand, reviews, ownId, nasenId, isCurrent, 
   const avg = average(reviews.map(r => average(r.values)));
   const perCriterion = criteria.map((_, i) => average(reviews.map(r => r.values[i]).filter(v => v > 0)));
   const own = reviews.find(r => r.authorId === ownId);
-  const sorted = [...reviews].sort((a, b) => (a.authorId === ownId ? -1 : b.authorId === ownId ? 1 : b.updated.localeCompare(a.updated)));
+  const byOwnThenNew = (a: Review, b: Review) => (a.authorId === ownId ? -1 : b.authorId === ownId ? 1 : b.updated.localeCompare(a.updated));
+  const sorted = [...reviews].sort(byOwnThenNew);
+  const extra = [...photoOnly].sort(byOwnThenNew);
+  const allPhotos = [...sorted, ...extra].flatMap(x => x.photos.map(q => ({ id: q.id, src: q.src, label: `${stand.name} · ${x.author}` })));
+  const openPhoto = (id: string) => onPhoto(allPhotos.map(({ src, label }) => ({ src, label })), Math.max(0, allPhotos.findIndex(q => q.id === id)));
 
   return (
     <dialog ref={dialog} className="sheet stand-sheet" aria-labelledby="stand-title" onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -90,6 +97,7 @@ export default function StandSheet({ stand, reviews, ownId, nasenId, isCurrent, 
           <button type="button" className="btn ghost" onClick={onRoute}><Navigation size={17} /> Route</button>
           <button type="button" className="btn primary" onClick={onRate}>{own ? <><Pencil size={17} /> Meine Bewertung ändern</> : <><Star size={17} /> Jetzt bewerten</>}</button>
         </div>
+        {onPhotos && <button type="button" className="btn ghost wide" onClick={onPhotos}><Camera size={17} /> Foto ohne Bewertung</button>}
         {!isCurrent && <button type="button" className="btn ghost wide" onClick={onHere}><MapPin size={17} /> Wir sind jetzt hier</button>}
 
         <h3 className="sheet-heading">Alle Bewertungen <span>{reviews.length}</span></h3>
@@ -113,12 +121,36 @@ export default function StandSheet({ stand, reviews, ownId, nasenId, isCurrent, 
               )}
               {r.photos.length > 0 && (
                 <div className="review-photos">
-                  {r.photos.map((p, i) => <button key={p.id} type="button" onClick={() => { const all = sorted.flatMap(x => x.photos.map(q => ({ id: q.id, src: q.src, label: `${stand.name} · ${x.author}` }))); onPhoto(all, Math.max(0, all.findIndex(q => q.id === p.id))); }}><img src={p.thumb || p.src} loading="lazy" decoding="async" alt={`Foto ${i + 1} von ${r.author}`} /></button>)}
+                  {r.photos.map((p, i) => <button key={p.id} type="button" onClick={() => openPhoto(p.id)}><img src={p.thumb || p.src} loading="lazy" decoding="async" alt={`Foto ${i + 1} von ${r.author}`} /></button>)}
                 </div>
               )}
             </li>
           ))}
         </ol>
+
+        {extra.length > 0 && <>
+          <h3 className="sheet-heading">Fotos ohne Bewertung <span>{extra.reduce((n, r) => n + r.photos.length, 0)}</span></h3>
+          <ol className="review-list">
+            {extra.map(r => (
+              <li key={r.id} className="review">
+                <header>
+                  <Avatar name={r.author} size={36} />
+                  <div><strong>{r.author}{r.authorId === nasenId && <NoseBadge />}{r.authorId === ownId && <span className="you">Du</span>}</strong><time dateTime={r.updated}>{dateFmt.format(new Date(r.updated))}</time></div>
+                </header>
+                <div className="review-photos">
+                  {r.photos.map((p, i) => <button key={p.id} type="button" onClick={() => openPhoto(p.id)}><img src={p.thumb || p.src} loading="lazy" decoding="async" alt={`Foto ${i + 1} von ${r.author}`} /></button>)}
+                </div>
+                {r.authorId === ownId && (
+                  <div className="review-own">
+                    {confirmPhotos
+                      ? <><span>Deine Fotos hier löschen?</span><button type="button" className="btn ghost small" onClick={() => setConfirmPhotos(false)}>Behalten</button><button type="button" className="btn danger small" onClick={async () => { await onDelete(r); setConfirmPhotos(false); }}>Löschen</button></>
+                      : <><button type="button" className="link-btn" onClick={onPhotos}><Pencil size={14} /> Fotos ändern</button><button type="button" className="link-btn" onClick={() => setConfirmPhotos(true)}><Trash2 size={14} /> Löschen</button></>}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ol>
+        </>}
 
         <details className="sources">
           <summary>Über diesen Stopp · Quellen</summary>
