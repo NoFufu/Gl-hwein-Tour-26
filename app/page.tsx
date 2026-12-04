@@ -437,7 +437,7 @@ export default function Home() {
           <section className="hero">
             <div className="hero-copy">
               <ShinyText>Bielefeld · 19.11.–30.12.</ShinyText>
-              <h1>Tour de<br /><span className="hero-alt">Glüh <em>26.</em></span></h1>
+              <h1>Tour de<br />Glüh <em className="hero-stamp">26</em></h1>
               <button type="button" className="slogan" onClick={() => setSlogan(i => (i + 1) % slogans.length)} aria-label="Nächster Spruch">{slogans[slogan]}</button>
               <button type="button" className="how-link" onClick={() => setGuide(true)}><BookOpen size={15} /> So funktioniert's</button>
               {isNose && <button type="button" className="nose-btn" onClick={() => setNoseOpen(true)}><span aria-hidden="true">👃</span> Nasenmeister-Ansage</button>}
