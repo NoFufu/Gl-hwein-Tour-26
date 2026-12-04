@@ -14,11 +14,11 @@ import PwaRegister from '../components/PwaRegister';
 import { asset } from '../lib/asset';
 import { themeBootScript } from '../lib/themes';
 export const metadata: Metadata = {
-  title: 'Glühwein Tour 26',
+  title: 'Tour de Glüh',
   description: 'Deine winterliche Glühwein-Tour durch Bielefeld.',
   manifest: asset('/manifest.webmanifest'),
   icons: { icon: asset('/favicon-64.png'), apple: asset('/apple-touch-icon.png') },
-  appleWebApp: { capable: true, title: 'Glühwein 26', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'Tour de Glüh', statusBarStyle: 'black-translucent' },
   formatDetection: { telephone: false },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0e0f12' };

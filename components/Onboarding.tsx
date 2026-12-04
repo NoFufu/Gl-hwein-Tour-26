@@ -94,7 +94,7 @@ export default function Onboarding({ invited, suggested, onName, onJoin, onCreat
           <div className="onboard-hero">
             <img className="onboard-photo" src={asset('/fotos/start.jpg')} alt="Bielefelder Weihnachtsmarkt am Abend" width={1000} height={560} />
             <small className="onboard-credit">{photoCredit}</small>
-            <img className="onboard-logo" src={asset('/icon-512.png')} alt="Glühwein Tour 26" width={132} height={132} />
+            <img className="onboard-logo" src={asset('/icon-512.png')} alt="Tour de Glüh" width={132} height={132} />
           </div>
           <h1 id="onboard-title">Hol dir die App auf den Home-Bildschirm</h1>
           <p className="onboard-lede">Dann ist die Tour mit einem Tipp offen, auch mit kalten Fingern.</p>

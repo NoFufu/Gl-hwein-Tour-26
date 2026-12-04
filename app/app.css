@@ -685,7 +685,7 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 @keyframes steam { 0% { stroke-dashoffset: 60; opacity: 0; } 30% { opacity: 1; } 70% { stroke-dashoffset: 0; opacity: .8; } 100% { stroke-dashoffset: -60; opacity: 0; } }
 .intro-title { margin-top: 10px; font: 650 clamp(46px, 14vw, 72px)/.95 var(--display); letter-spacing: -.02em; }
 .intro-line { display: block; }
-.intro-line + .intro-line .intro-letter:nth-last-child(-n+3) { color: var(--amber); font-style: italic; }
+.intro-line + .intro-line .intro-letter { color: var(--amber); font-style: italic; }
 .intro-letter { display: inline-block; animation: letter-in .6s cubic-bezier(.2, .9, .3, 1.2) both; }
 @keyframes letter-in { from { opacity: 0; filter: blur(10px); transform: translateY(24px) scale(.9); } }
 .intro-slogan { margin-top: 10px; font-size: 17px; font-style: italic; color: var(--muted); animation: slogan-in .8s ease 1.7s both; }

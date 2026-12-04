@@ -1,4 +1,4 @@
-# DESIGN.md – Glühwein Tour 26
+# DESIGN.md – Tour de Glüh
 
 Designsprache für die App. Ziel: warm, einladend, eventig – wie ein Abend auf dem Weihnachtsmarkt,
 nicht wie ein Tech-Dashboard. Die Glühwein-Identität bleibt: dunkle Winternacht, Laternengold,
@@ -47,7 +47,7 @@ Playfair Display (Schneekugel). Betonung („26.“) per Farbe in derselben Schr
 
 | Stufe | Größe / Zeilenhöhe | Gewicht | Einsatz |
 |---|---|---|---|
-| `display-xl` | clamp(44, 13vw, 64) / .95 | 650 | Hero „Glühwein Tour 26.“ |
+| `display-xl` | clamp(44, 13vw, 64) / .95 | 650 | Hero „Tour de Glüh.“ |
 | `display-lg` | 36 / 1.05 | 600 | Seitentitel (Ranking, Fotos, Gruppe) |
 | `title` | 22 / 1.15 | 600 | Kartenüberschriften, Sheet-Titel |
 | `score` | 30–56 / 1 | 600, lining nums | Schnitt, Podium |

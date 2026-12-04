@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 
-const TITLE = ['Glühwein', 'Tour 26.'];
+const TITLE = ['Tour de', 'Glüh.'];
 const SNOW = Array.from({ length: 28 }, (_, i) => ({ left: (i * 37) % 100, delay: (i * 0.23) % 3, size: 3 + ((i * 7) % 5), dur: 3.2 + ((i * 13) % 20) / 10 }));
 
 /** Einmalige Start-Animation: Tasse fällt herein und dampft, Titel blendet Buchstabe für Buchstabe auf,
@@ -38,7 +38,7 @@ export default function Intro({ slogan, onDone }: { slogan: string; onDone: () =
             <text x="80" y="122" textAnchor="middle" className="intro-26">26</text>
           </g>
         </svg>
-        <h1 className="intro-title" aria-label="Glühwein Tour 26">
+        <h1 className="intro-title" aria-label="Tour de Glüh">
           {TITLE.map(word => (
             <span key={word} className="intro-line" aria-hidden="true">
               {[...word].map((ch, i) => <span key={i} className="intro-letter" style={{ animationDelay: `${0.75 + (n++) * 0.045}s` }}>{ch === ' ' ? ' ' : ch}</span>)}

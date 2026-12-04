@@ -1,4 +1,4 @@
-# Glühwein Tour 26
+# Tour de Glüh
 
 Next.js 15, React 19, TypeScript, Tailwind CSS 4. Mobile-first Web-App für eine Glühwein-Tour durch Bielefeld: Karte (MapLibre), Gruppen-Bewertungen mit Fotos (Supabase, sonst lokal), Three.js-Hintergrund und 3D-Tasse.
 
