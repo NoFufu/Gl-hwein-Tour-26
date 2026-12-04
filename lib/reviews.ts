@@ -82,7 +82,8 @@ export function loadGroupCode(): string {
 export const HOME_GROUP = 'LEVI-TOUR26';
 /** Wer sich mit dem Admin-Code anmeldet, ist auf jedem Gerät derselbe Account. */
 export const ADMIN_PROFILE: Profile = { id: 'levi-admin', name: 'Levi' };
-export const normalizeCode = (code: string) => code.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+/** Umlaute werden ausgeschrieben, damit „TourDeGlüh26“ getippt zu TOURDEGLUEH26 wird. */
+export const normalizeCode = (code: string) => code.normalize('NFC').trim().toUpperCase().replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß|ẞ/g, 'SS').replace(/[^A-Z0-9-]/g, '');
 export function saveGroupCode(code: string) { try { localStorage.setItem(GROUP_KEY, normalizeCode(code)); } catch {} }
 export function newGroupCode() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
