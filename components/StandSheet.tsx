@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, MapPin, Navigation, Pencil, Star, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, Check, LoaderCircle, MapPin, Navigation, Pencil, Star, Trash2, X } from 'lucide-react';
 import { criteria, formatScore, stopNumber, type Stand } from '../lib/data';
 import { average, type Review } from '../lib/reviews';
 import Avatar from './ui/Avatar';
@@ -11,12 +11,27 @@ import Radar from './ui/Radar';
 
 const dateFmt = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-export default function StandSheet({ stand, reviews, ownId, nasenId, isCurrent, onRate, onHere, onRoute, onDelete, onPhoto, onClose }: {
+export default function StandSheet({ stand, reviews, ownId, nasenId, isCurrent, onRate, onHere, onRoute, onDelete, onPhoto, onClose, onRename }: {
   stand: Stand; reviews: Review[]; ownId: string; nasenId: string | null; isCurrent: boolean;
   onRate: () => void; onHere: () => void; onRoute: () => void; onDelete: (review: Review) => Promise<void>; onPhoto: (src: string, label: string) => void; onClose: () => void;
+  /** Nur für Admins: Standnamen für die ganze Gruppe ändern. */
+  onRename?: (name: string) => Promise<boolean>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [confirming, setConfirming] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [newName, setNewName] = useState(stand.name);
+  const [savingName, setSavingName] = useState(false);
+  async function rename(e: React.FormEvent) {
+    e.preventDefault();
+    const name = newName.trim();
+    if (!onRename || !name) return;
+    if (name === stand.name) { setRenaming(false); return; }
+    setSavingName(true);
+    const ok = await onRename(name);
+    setSavingName(false);
+    if (ok) setRenaming(false);
+  }
   useEffect(() => {
     const el = dialog.current, overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -37,7 +52,20 @@ export default function StandSheet({ stand, reviews, ownId, nasenId, isCurrent, 
         <span className="sheet-number">Stopp {stopNumber(stand.id)}{isCurrent && ' · Jetzt hier'}</span>
       </div>
       <div className="sheet-body">
-        <h2 id="stand-title">{stand.name}</h2>
+        {renaming ? (
+          <form className="rename-stand" onSubmit={rename}>
+            <label className="sr-only" htmlFor="stand-rename">Neuer Name</label>
+            <input id="stand-rename" autoFocus autoComplete="off" value={newName} maxLength={60} required onChange={e => setNewName(e.target.value)} />
+            <button type="submit" className="icon-btn" aria-label="Namen speichern" disabled={savingName || !newName.trim()}>{savingName ? <LoaderCircle className="spin" size={18} /> : <Check size={18} />}</button>
+            <button type="button" className="icon-btn" aria-label="Abbrechen" disabled={savingName} onClick={() => { setRenaming(false); setNewName(stand.name); }}><X size={18} /></button>
+            <small className="muted">Alle in der Gruppe sehen den neuen Namen sofort. Bewertungen bleiben erhalten.</small>
+          </form>
+        ) : (
+          <div className="stand-title-row">
+            <h2 id="stand-title">{stand.name}</h2>
+            {onRename && <button type="button" className="icon-btn" aria-label={`${stand.name} umbenennen`} onClick={() => { setNewName(stand.name); setRenaming(true); }}><Pencil size={16} /></button>}
+          </div>
+        )}
         <p className="sheet-place">{stand.place} · {stand.wine}</p>
 
         <section className="score-panel" aria-label="Gruppenwertung">
