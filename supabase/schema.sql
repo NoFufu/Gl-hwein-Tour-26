@@ -7,7 +7,7 @@ create table if not exists public.reviews (
   stand_id text not null,
   author_id text not null,
   author text not null check (char_length(author) between 1 and 30),
-  scores smallint[] not null check (array_length(scores, 1) = 5),
+  scores smallint[] not null check (array_length(scores, 1) between 5 and 6),
   comment text not null default '' check (char_length(comment) <= 300),
   photos jsonb not null default '[]',
   updated_at timestamptz not null default now()
