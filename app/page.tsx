@@ -437,14 +437,13 @@ export default function Home() {
         {!gate && view === 'tour' && <>
           <section className="hero">
             <div className="hero-copy">
-              <ShinyText>Bielefeld · 19.11.–30.12.</ShinyText>
-              <h1>Tour de<br />Glüh <em>26</em></h1>
               <button type="button" className="how-link" onClick={() => setGuide(true)}><BookOpen size={15} /> So funktioniert's</button>
+              <h1>Tour de<br />Glüh <em>26</em></h1>
+              <button type="button" className="style-chip" onClick={() => setStyleOpen(true)}><Palette size={15} aria-hidden="true" /> Design</button>
               {isNose && <button type="button" className="nose-btn" onClick={() => setNoseOpen(true)}><span aria-hidden="true">👃</span> Nasenmeister-Ansage</button>}
             </div>
             <div className="hero-cup">
               <PaperArch theme={theme} cup={cup === 'auto' ? themeById(theme).cup : cup} />
-              <button type="button" className="style-chip" onClick={() => setStyleOpen(true)}><Palette size={15} aria-hidden="true" /> Design & Tasse</button>
             </div>
           </section>
 

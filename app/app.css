@@ -930,11 +930,12 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 .group-list-actions { display: flex; gap: 6px; }
 .group-list .icon-btn { color: var(--muted); }
 
-/* Kopfbereich kompakt (Tour-Tag, Dez. 2026): ohne Spruch. „So funktioniert's“ sitzt direkt unter dem Titel,
-   „Design & Tasse“ auf gleicher Höhe unter dem Bild. Der Knopf sitzt mit Abstand unter dem Bogen, nicht darauf. */
-.hero { align-items: end; min-height: 0; padding-bottom: 8px; }
+/* Kopfbereich kompakt (Tour-Tag, Dez. 2026): ohne Spruch und ohne Ort/Datum. Oben „So funktioniert's“, darunter der Titel,
+   darunter der Knopf „Design“. Rechts nur noch der Bogen, ohne Knopf darunter. */
+.hero { align-items: center; min-height: 0; padding-bottom: 8px; }
 .hero-copy { gap: 8px; }
-.hero .how-link { min-height: 36px; font-size: 14px; }
-.hero-cup { height: 200px; }
-.hero-cup .paper-arch { inset: -10px 0 34px -6px; }
-.style-chip { bottom: 0; min-height: 34px; }
+.hero .how-link { min-height: 32px; font-size: 14px; }
+.hero-cup { height: 166px; }
+.hero-cup .paper-arch { inset: -10px 0 0 -6px; }
+.hero-copy .style-chip { position: static; transform: none; justify-self: start; margin-top: 4px; min-height: 34px; }
+.hero-copy .style-chip:active { transform: scale(.97); }
