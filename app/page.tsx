@@ -182,7 +182,7 @@ export default function Home() {
         if (p.name.trim() && !localStorage.getItem(GUIDE_KEY)) setGuide(true);
       } catch {}
       const c = loadCurrent();
-      if (c) { setCurrent(c); setSelected(c); }
+      if (c && stands.some(s => s.id === c)) { setCurrent(c); setSelected(c); }
       let code = loadGroupCode();
       if (isNew) {
         // Gruppe wählt man erst in der Einrichtung. Bis dahin vorläufig verbinden (für den Admin-Code im Namensfeld).
@@ -263,7 +263,7 @@ export default function Home() {
     for (const r of reviews) (m[r.standId] ||= []).push(r);
     return m;
   }, [reviews, standsVersion]);
-  const standAvg = (id: string) => average(byStand[id].map(r => average(r.values)));
+  const standAvg = (id: string) => average((byStand[id] || []).map(r => average(r.values)));
   const people = useMemo(() => {
     const m: Record<string, { name: string; count: number; sum: number }> = {};
     for (const r of reviews) { const e = (m[r.authorId] ||= { name: r.author, count: 0, sum: 0 }); e.count++; e.sum += average(r.values); }
@@ -312,6 +312,8 @@ export default function Home() {
   const photoOnly = useMemo(() => allReviews.filter(r => !isRated(r) && r.photos.length), [allReviews]);
   const now = (current && stands.some(s => s.id === current) ? current : '') || stands.find(s => !ownRated.has(s.id))?.id || stands[0].id;
   const nowStand = standById(now);
+  // Gespeicherte Auswahl kann auf einen inzwischen gelöschten Stand zeigen: dann auf den aktuellen Stand fallen.
+  const sel = stands.some(s => s.id === selected) ? selected : now;
   const nowIndex = stands.findIndex(s => s.id === now);
   const after = [...stands.slice(nowIndex + 1), ...stands.slice(0, nowIndex)];
   const nextStand = after.find(s => !ownRated.has(s.id)) || after[0];
@@ -531,13 +533,13 @@ export default function Home() {
               <h2>Durch die Altstadt</h2>
               <span className="map-toggle-hint">{mapOpen ? 'Zuklappen' : 'Karte zeigen'}<ChevronDown size={18} aria-hidden="true" /></span>
             </button>
-            {mapOpen && <div id="tour-map" className="map-body"><TourMap key={standsVersion} selected={selected} current={now} ratedIds={[...ownRated]} route={route} onSelect={id => { setSelected(id); }} onRouteClose={() => setRoute(null)} /></div>}
+            {mapOpen && <div id="tour-map" className="map-body"><TourMap key={standsVersion} selected={sel} current={now} ratedIds={[...ownRated]} route={route} onSelect={id => { setSelected(id); }} onRouteClose={() => setRoute(null)} /></div>}
             <div className="map-selected">
-              <button type="button" className="map-selected-main" onClick={() => setOpenStand(standById(selected))}>
-                <span className="num">{stopNumber(selected)}</span>
-                <span><strong>{standById(selected).name}{selected === now && <em className="here-tag">Jetzt hier</em>}</strong><small>{plural(byStand[selected].length, 'Bewertung', 'Bewertungen')} · ansehen</small></span>
+              <button type="button" className="map-selected-main" onClick={() => setOpenStand(standById(sel))}>
+                <span className="num">{stopNumber(sel)}</span>
+                <span><strong>{standById(sel).name}{sel === now && <em className="here-tag">Jetzt hier</em>}</strong><small>{plural((byStand[sel] || []).length, 'Bewertung', 'Bewertungen')} · ansehen</small></span>
               </button>
-              <button type="button" className="btn ghost small route-btn" onClick={() => startRoute(selected)} aria-label={`Route zu ${standById(selected).name}`}><Navigation size={15} /> Route</button>
+              <button type="button" className="btn ghost small route-btn" onClick={() => startRoute(sel)} aria-label={`Route zu ${standById(sel).name}`}><Navigation size={15} /> Route</button>
             </div>
           </section>
 
@@ -705,7 +707,7 @@ export default function Home() {
       </nav>
       </div>}
 
-      {openStand && <StandSheet key={openStand.id} stand={stands.find(x => x.id === openStand.id) ?? openStand} missing={missingAt(openStand.id)} onRename={isAdmin && live && store ? name => renameStand(openStand.id, name) : undefined} reviews={byStand[openStand.id]} photoOnly={photoOnly.filter(r => r.standId === openStand.id)} onPhotos={() => { const s = openStand; setOpenStand(null); startPhotos(s); }} ownId={profile.id} nasenId={meta.nasenmeisterId} isCurrent={openStand.id === now} onHere={() => moveHere(openStand.id)} onRoute={() => startRoute(openStand.id)} onClose={() => setOpenStand(null)} onRate={() => { const s = openStand; setOpenStand(null); startRating(s); }} onDelete={deleteRating} onPhoto={(items, index) => setLightbox({ items, index })} />}
+      {openStand && <StandSheet key={openStand.id} stand={stands.find(x => x.id === openStand.id) ?? openStand} missing={missingAt(openStand.id)} onRename={isAdmin && live && store ? name => renameStand(openStand.id, name) : undefined} reviews={byStand[openStand.id] || []} photoOnly={photoOnly.filter(r => r.standId === openStand.id)} onPhotos={() => { const s = openStand; setOpenStand(null); startPhotos(s); }} ownId={profile.id} nasenId={meta.nasenmeisterId} isCurrent={openStand.id === now} onHere={() => moveHere(openStand.id)} onRoute={() => startRoute(openStand.id)} onClose={() => setOpenStand(null)} onRate={() => { const s = openStand; setOpenStand(null); startRating(s); }} onDelete={deleteRating} onPhoto={(items, index) => setLightbox({ items, index })} />}
       {activeEvent && !gate && <EventBanner key={activeEvent.id} event={activeEvent} stand={activeEvent.standId ? stands.find(x => x.id === activeEvent.standId) : undefined} podium={podium}
         onRoute={id => startRoute(id)} onClose={() => dismissEvent(activeEvent.id)} />}
       {styleOpen && <StyleSheet theme={theme} cup={cup} onTheme={chooseTheme} onCup={chooseCup} onClose={() => setStyleOpen(false)} />}

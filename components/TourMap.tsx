@@ -10,7 +10,7 @@ export type RouteRequest = { to: string; from: string; n: number };
 type RouteInfo = { status: 'loading' } | { status: 'ready'; line: LngLat[]; meters: number; seconds: number; note: string } | { status: 'error'; note: string };
 
 const tourBounds = () => stands.reduce((bounds, stand) => bounds.extend(stand.coords), new maplibregl.LngLatBounds());
-const coordsOf = (id: string) => stands.find(s => s.id === id)!.coords as LngLat;
+const coordsOf = (id: string) => (stands.find(s => s.id === id) || stands[0]).coords as LngLat;
 function meters(a: LngLat, b: LngLat) {
   const r = 6371000, rad = Math.PI / 180;
   const dLat = (b[1] - a[1]) * rad, dLng = (b[0] - a[0]) * rad;
@@ -124,7 +124,8 @@ function SchemeMap({ selected, current, ratedIds, onSelect }: { selected: string
         {pts.map(p => <g key={p.id}><line x1={p.ox} y1={p.oy} x2={p.x} y2={p.y} className="scheme-leader" /><circle cx={p.ox} cy={p.oy} r="3" className="scheme-dot" /></g>)}
       </svg>
       {pts.map(p => {
-        const s = stands.find(x => x.id === p.id)!;
+        const s = stands.find(x => x.id === p.id);
+        if (!s) return null;
         return <button key={p.id} type="button" className={`map-marker scheme-marker${p.id === selected ? ' selected' : ''}${p.id === current ? ' current' : ''}${ratedIds.includes(p.id) ? ' visited' : ''}`}
           style={{ left: p.x, top: p.y }} aria-label={`${s.name} auswählen`} aria-pressed={p.id === selected} onClick={() => onSelect(p.id)}>{stopNumber(p.id)}</button>;
       })}
