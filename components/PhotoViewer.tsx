@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, type TouchEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 
-export type ViewerPhoto = { src: string; label: string };
+export type ViewerPhoto = { id?: string; src: string; label: string };
 export type ViewerState = { items: ViewerPhoto[]; index: number };
 
 const SWIPE_MIN = 45;
@@ -13,7 +13,7 @@ const SWIPE_MIN = 45;
  * Schließen wie bisher: Tippen aufs Bild/den Hintergrund, X oder Zurück/Esc.
  * Nach einem Wischer wird der folgende Klick verschluckt, damit das Wischen nicht schließt.
  */
-export default function PhotoViewer({ state, onIndex, onClose }: { state: ViewerState | null; onIndex: (i: number) => void; onClose: () => void }) {
+export default function PhotoViewer({ state, onIndex, onClose, extra }: { state: ViewerState | null; onIndex: (i: number) => void; onClose: () => void; extra?: (photo: ViewerPhoto) => ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<{ x: number; y: number; axis: 'x' | 'y' | null } | null>(null);
   const swallowClickUntil = useRef(0);
@@ -88,7 +88,7 @@ export default function PhotoViewer({ state, onIndex, onClose }: { state: Viewer
             <button type="button" className="icon-btn lightbox-nav next" aria-label="Nächstes Foto" disabled={!canNext} onClick={e => { e.stopPropagation(); go(1); }}><ChevronRight /></button>
           </>}
         </div>
-        <p>{photo.label}{count > 1 && <span className="lightbox-count">{index + 1} / {count}</span>}</p>
+        <p>{photo.label}{count > 1 && <span className="lightbox-count">{index + 1} / {count}</span>}{extra?.(photo)}</p>
       </>}
     </dialog>
   );
