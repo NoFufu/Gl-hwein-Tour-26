@@ -13,6 +13,7 @@ import NoseSheet from '../components/NoseSheet';
 import StyleSheet from '../components/StyleSheet';
 import Onboarding, { type NewGroup } from '../components/Onboarding';
 import PaperArch from '../components/PaperArch';
+import PhotoViewer, { type ViewerState } from '../components/PhotoViewer';
 import { exportBackup, exportCsv } from '../lib/export';
 import { applyTheme, CUP_KEY, DEFAULT_THEME, isCupChoice, THEME_KEY, themeById, type CupChoice } from '../lib/themes';
 import Avatar from '../components/ui/Avatar';
@@ -93,12 +94,14 @@ export default function Home() {
   const [rateStand, setRateStand] = useState<Stand | null>(null);
   const [askName, setAskName] = useState<null | (() => void)>(null);
   const [nameDraft, setNameDraft] = useState('');
-  const [lightbox, setLightbox] = useState<{ src: string; label: string } | null>(null);
+  const [lightbox, setLightbox] = useState<ViewerState | null>(null);
   const [toast, setToast] = useState('');
   const [renaming, setRenaming] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const photoDialog = useRef<HTMLDialogElement>(null), nameDialog = useRef<HTMLDialogElement>(null);
+  const nameDialog = useRef<HTMLDialogElement>(null);
+  const showPhoto = useCallback((index: number) => setLightbox(v => v && { ...v, index }), []);
+  const closePhoto = useCallback(() => setLightbox(null), []);
 
   const notify = (message: string) => { setToast(message); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 3200); };
 
@@ -223,7 +226,6 @@ export default function Home() {
     await connect(c);
   }
 
-  useEffect(() => { if (lightbox) photoDialog.current?.showModal(); else photoDialog.current?.close(); }, [lightbox]);
   useEffect(() => { if (askName) nameDialog.current?.showModal(); else nameDialog.current?.close(); }, [askName]);
   // Verbindung nur kurz bestätigen; dauerhaft sichtbar ist nur ein Problem (offline oder wartende Uploads).
   useEffect(() => {
@@ -559,8 +561,8 @@ export default function Home() {
           <PageHead label="Winter 2026" title="Momente" sub={photos.length ? plural(photos.length, 'Foto', 'Fotos') + ' aus der Gruppe' : 'Fotos aus euren Bewertungen erscheinen hier.'} />
           {photos.length === 0 && <div className="card empty-card"><Camera size={30} /><h2>Noch keine Fotos</h2><p>Füge beim Bewerten ein Foto hinzu.</p></div>}
           <div className="masonry">
-            {photos.map(p => (
-              <button key={p.id} type="button" className="photo" onClick={() => setLightbox({ src: p.src, label: `${p.stand!.name} · ${p.author}` })}>
+            {photos.map((p, i) => (
+              <button key={p.id} type="button" className="photo" onClick={() => setLightbox({ items: photos.map(q => ({ src: q.src, label: `${q.stand!.name} · ${q.author}` })), index: i })}>
                 <img src={p.thumb || p.src} alt={`${p.stand!.name}, Foto von ${p.author}`} width={360} height={270} loading="lazy" decoding="async" /><span><strong>{p.stand!.name}</strong><small>{p.author}</small></span>
               </button>
             ))}
@@ -647,7 +649,7 @@ export default function Home() {
       </nav>
       </div>}
 
-      {openStand && <StandSheet key={openStand.id} stand={stands.find(x => x.id === openStand.id) ?? openStand} onRename={isAdmin && live && store ? name => renameStand(openStand.id, name) : undefined} reviews={byStand[openStand.id]} ownId={profile.id} nasenId={meta.nasenmeisterId} isCurrent={openStand.id === now} onHere={() => moveHere(openStand.id)} onRoute={() => startRoute(openStand.id)} onClose={() => setOpenStand(null)} onRate={() => { const s = openStand; setOpenStand(null); startRating(s); }} onDelete={deleteRating} onPhoto={(src, label) => setLightbox({ src, label })} />}
+      {openStand && <StandSheet key={openStand.id} stand={stands.find(x => x.id === openStand.id) ?? openStand} onRename={isAdmin && live && store ? name => renameStand(openStand.id, name) : undefined} reviews={byStand[openStand.id]} ownId={profile.id} nasenId={meta.nasenmeisterId} isCurrent={openStand.id === now} onHere={() => moveHere(openStand.id)} onRoute={() => startRoute(openStand.id)} onClose={() => setOpenStand(null)} onRate={() => { const s = openStand; setOpenStand(null); startRating(s); }} onDelete={deleteRating} onPhoto={(items, index) => setLightbox({ items, index })} />}
       {activeEvent && !gate && <EventBanner key={activeEvent.id} event={activeEvent} stand={activeEvent.standId ? stands.find(x => x.id === activeEvent.standId) : undefined} podium={podium}
         onRoute={id => startRoute(id)} onClose={() => dismissEvent(activeEvent.id)} />}
       {styleOpen && <StyleSheet theme={theme} cup={cup} onTheme={chooseTheme} onCup={chooseCup} onClose={() => setStyleOpen(false)} />}
@@ -671,10 +673,7 @@ export default function Home() {
           <button className="btn primary wide" type="submit"><Check size={18} /> Speichern</button>
         </form>
       </dialog>
-      <dialog ref={photoDialog} className="lightbox" aria-label="Foto" onCancel={() => setLightbox(null)} onClick={() => setLightbox(null)}>
-        <button type="button" className="icon-btn" aria-label="Foto schließen"><X /></button>
-        {lightbox && <><img src={lightbox.src} alt={lightbox.label} /><p>{lightbox.label}</p></>}
-      </dialog>
+      <PhotoViewer state={lightbox} onIndex={showPhoto} onClose={closePhoto} />
       {toast && <div className="toast" role="status"><Check size={17} />{toast}</div>}
     </div>
   );

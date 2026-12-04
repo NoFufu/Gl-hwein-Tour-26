@@ -13,7 +13,7 @@ const dateFmt = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short
 
 export default function StandSheet({ stand, reviews, ownId, nasenId, isCurrent, onRate, onHere, onRoute, onDelete, onPhoto, onClose, onRename }: {
   stand: Stand; reviews: Review[]; ownId: string; nasenId: string | null; isCurrent: boolean;
-  onRate: () => void; onHere: () => void; onRoute: () => void; onDelete: (review: Review) => Promise<void>; onPhoto: (src: string, label: string) => void; onClose: () => void;
+  onRate: () => void; onHere: () => void; onRoute: () => void; onDelete: (review: Review) => Promise<void>; onPhoto: (items: { src: string; label: string }[], index: number) => void; onClose: () => void;
   /** Nur für Admins: Standnamen für die ganze Gruppe ändern. */
   onRename?: (name: string) => Promise<boolean>;
 }) {
@@ -113,7 +113,7 @@ export default function StandSheet({ stand, reviews, ownId, nasenId, isCurrent, 
               )}
               {r.photos.length > 0 && (
                 <div className="review-photos">
-                  {r.photos.map((p, i) => <button key={p.id} type="button" onClick={() => onPhoto(p.src, `${stand.name} · ${r.author}`)}><img src={p.thumb || p.src} loading="lazy" decoding="async" alt={`Foto ${i + 1} von ${r.author}`} /></button>)}
+                  {r.photos.map((p, i) => <button key={p.id} type="button" onClick={() => { const all = sorted.flatMap(x => x.photos.map(q => ({ id: q.id, src: q.src, label: `${stand.name} · ${x.author}` }))); onPhoto(all, Math.max(0, all.findIndex(q => q.id === p.id))); }}><img src={p.thumb || p.src} loading="lazy" decoding="async" alt={`Foto ${i + 1} von ${r.author}`} /></button>)}
                 </div>
               )}
             </li>
