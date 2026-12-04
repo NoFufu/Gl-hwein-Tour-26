@@ -659,40 +659,6 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 .map-selected-main .num { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--amber); color: var(--amber-ink); font-weight: 700; font-size: 13px; }
 .route-btn { flex: none; }
 
-/* Start-Animation */
-.intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden; background: radial-gradient(120% 90% at 50% 35%, var(--scene-glow), var(--bg) 70%); color: var(--ink); cursor: pointer; }
-.intro.leaving { animation: intro-lift .9s cubic-bezier(.7, 0, .3, 1) forwards; }
-@keyframes intro-lift { to { transform: translateY(-104%); border-radius: 0 0 50% 50% / 0 0 12% 12%; } }
-.intro-glow { position: absolute; width: 70vmin; height: 70vmin; border-radius: 50%; top: 18%; left: 50%; transform: translateX(-50%); background: radial-gradient(circle, rgba(var(--accent-rgb), .35), transparent 65%); animation: glow-in 1.4s ease both, glow-breathe 3s ease-in-out 1.4s infinite; }
-@keyframes glow-in { from { opacity: 0; transform: translateX(-50%) scale(.6); } }
-@keyframes glow-breathe { 50% { transform: translateX(-50%) scale(1.08); } }
-.intro-snow i { position: absolute; top: -10px; border-radius: 50%; background: rgba(var(--ink-rgb), .8); animation: intro-fall linear infinite; }
-@keyframes intro-fall { to { transform: translate3d(18px, 105vh, 0); } }
-.intro-stage { position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; padding: 0 24px; }
-.intro-mug { width: 150px; height: auto; overflow: visible; }
-.intro-cup { transform-origin: 80px 160px; animation: mug-drop .9s cubic-bezier(.25, 1.5, .5, 1) both; }
-@keyframes mug-drop { 0% { transform: translateY(-140px) rotate(-12deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
-.intro-body { fill: var(--cranberry); }
-.intro-rim { fill: rgba(var(--ink-rgb), .9); }
-.intro-drink { fill: #3e0715; }
-.intro-handle { fill: none; stroke: var(--cranberry); stroke-width: 12; stroke-linecap: round; }
-.intro-shadow { fill: rgba(0, 0, 0, .35); animation: shadow-in .9s ease both; }
-@keyframes shadow-in { from { transform: scaleX(.3); opacity: 0; } }
-.intro-26 { font: 700 34px var(--display); fill: #fff6ec; }
-.intro-steam path { fill: none; stroke: rgba(var(--ink-rgb), .55); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 60; stroke-dashoffset: 60; animation: steam 2.4s ease-in-out .7s infinite; }
-.intro-steam path:nth-child(2) { animation-delay: .95s; }
-.intro-steam path:nth-child(3) { animation-delay: 1.2s; }
-@keyframes steam { 0% { stroke-dashoffset: 60; opacity: 0; } 30% { opacity: 1; } 70% { stroke-dashoffset: 0; opacity: .8; } 100% { stroke-dashoffset: -60; opacity: 0; } }
-.intro-title { margin-top: 10px; font: 650 clamp(46px, 14vw, 72px)/.95 var(--display); letter-spacing: -.02em; }
-.intro-line { display: block; }
-.intro-line + .intro-line .intro-letter { color: var(--amber); font-style: italic; }
-.intro-letter { display: inline-block; animation: letter-in .6s cubic-bezier(.2, .9, .3, 1.2) both; }
-@keyframes letter-in { from { opacity: 0; filter: blur(10px); transform: translateY(24px) scale(.9); } }
-.intro-slogan { margin-top: 10px; font-size: 17px; font-style: italic; color: var(--muted); animation: slogan-in .8s ease 1.7s both; }
-@keyframes slogan-in { from { opacity: 0; transform: translateY(8px); letter-spacing: .08em; } }
-.intro-skip { position: absolute; bottom: calc(26px + env(safe-area-inset-bottom)); font-size: 12px; color: var(--muted); opacity: .7; animation: slogan-in .6s ease 1.2s both; }
-@media (prefers-reduced-motion: reduce) { .intro * { animation: none !important; } }
-
 /* ═════════ DESIGN 2026 – Regeln aus DESIGN.md ═════════
    Alles hier greift nur bei <html data-design="neu">. Mit ?design=alt zurück. */
 
