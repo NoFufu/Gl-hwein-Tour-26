@@ -23,7 +23,7 @@ import SpotlightCard from '../components/ui/SpotlightCard';
 import Stars from '../components/ui/Stars';
 import { formatScore, setStands, stands, stopNumber, type Rating, type Stand } from '../lib/data';
 import type { RouteRequest } from '../components/TourMap';
-import { average, createGroupRecord, createStore, explainError, groupExists, loadAdminKey, saveAdminKey, ADMIN_PROFILE, HOME_GROUP, type GroupEvent, type GroupMeta, type Member, inviteLink, liveConfigured, loadGroupCode, loadProfile, newGroupCode, normalizeCode, reviewId, saveGroupCode, saveProfile, type Profile, type Review, type ReviewStore, type SyncStatus } from '../lib/reviews';
+import { average, isRated, createGroupRecord, createStore, explainError, groupExists, loadAdminKey, saveAdminKey, ADMIN_PROFILE, HOME_GROUP, type GroupEvent, type GroupMeta, type Member, inviteLink, liveConfigured, loadGroupCode, loadProfile, newGroupCode, normalizeCode, reviewId, saveGroupCode, saveProfile, type Profile, type Review, type ReviewStore, type SyncStatus } from '../lib/reviews';
 
 const TourMap = dynamic(() => import('../components/TourMap'), { ssr: false, loading: () => <div className="map-skeleton">Karte wird geladen …</div> });
 const BackgroundScene = dynamic(() => import('../components/BackgroundScene'), { ssr: false });
@@ -63,7 +63,9 @@ export default function Home() {
   const [gate, setGate] = useState(false);
   const [codeDraft, setCodeDraft] = useState('');
   const unsubscribeRef = useRef<() => void>(() => {});
-  const [reviews, setReviews] = useState<Review[]>([]);
+  // Alle Einträge, auch reine Foto-Einträge ohne Werte. `reviews` (weiter unten) sind nur echte Bewertungen.
+  const [allReviews, setReviews] = useState<Review[]>([]);
+  const reviews = useMemo(() => allReviews.filter(isRated), [allReviews]);
   // Alle Mitglieder der Gruppe, auch ohne Bewertung. null = Supabase kennt die Liste (noch) nicht.
   const [members, setMembers] = useState<Member[] | null>(null);
   const [sync, setSync] = useState<SyncStatus>({ online: true, pending: 0, error: '' });
@@ -92,6 +94,7 @@ export default function Home() {
   const [meta, setMeta] = useState<GroupMeta>({ nasenmeisterId: null, nasenmeisterName: null });
   const [openStand, setOpenStand] = useState<Stand | null>(null);
   const [rateStand, setRateStand] = useState<Stand | null>(null);
+  const [photoMode, setPhotoMode] = useState(false); // Sheet nur für Fotos, ohne Bewertung
   const [askName, setAskName] = useState<null | (() => void)>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [lightbox, setLightbox] = useState<ViewerState | null>(null);
@@ -237,13 +240,13 @@ export default function Home() {
   // Hat der Admin deinen Namen korrigiert, übernimmt dieses Handy ihn, damit neue Bewertungen nicht wieder den alten tragen.
   useEffect(() => {
     if (store?.mode !== 'live' || sync.pending || !profile.name) return;
-    const mine = reviews.filter(r => r.authorId === profile.id);
+    const mine = allReviews.filter(r => r.authorId === profile.id);
     const fixed = mine[0]?.author;
     if (fixed && fixed !== profile.name && mine.every(r => r.author === fixed)) {
       const p = { ...profile, name: fixed };
       setProfile(p); profileRef.current = p; saveProfile(p);
     }
-  }, [reviews, store, sync.pending, profile]);
+  }, [allReviews, store, sync.pending, profile]);
 
   // Beim Öffnen in der Gruppe eintragen (auch wer schon länger dabei ist), und nach jedem Namenswechsel.
   useEffect(() => {
@@ -276,7 +279,9 @@ export default function Home() {
   }, [members, people, profile.id, profile.name]);
   const ownRated = useMemo(() => new Set(reviews.filter(r => r.authorId === profile.id).map(r => r.standId)), [reviews, profile.id]);
   const ranked = useMemo(() => stands.filter(s => byStand[s.id].length).sort((a, b) => standAvg(b.id) - standAvg(a.id) || byStand[b.id].length - byStand[a.id].length), [byStand]); // eslint-disable-line react-hooks/exhaustive-deps
-  const photos = useMemo(() => reviews.flatMap(r => r.photos.map(p => ({ ...p, author: r.author, stand: stands.find(s => s.id === r.standId) }))).filter(p => p.stand), [reviews]);
+  // Fotos kommen aus allen Einträgen, auch aus Foto-Einträgen ohne Bewertung.
+  const photos = useMemo(() => allReviews.flatMap(r => r.photos.map(p => ({ ...p, author: r.author, stand: stands.find(s => s.id === r.standId) }))).filter(p => p.stand), [allReviews]);
+  const photoOnly = useMemo(() => allReviews.filter(r => !isRated(r) && r.photos.length), [allReviews]);
   const now = (current && stands.some(s => s.id === current) ? current : '') || stands.find(s => !ownRated.has(s.id))?.id || stands[0].id;
   const nowStand = standById(now);
   const nowIndex = stands.findIndex(s => s.id === now);
@@ -348,7 +353,8 @@ export default function Home() {
   }
   function leaveAdmin() { saveAdminKey(group, ''); setAdminKey(''); setView('group'); connect(group); }
   function closeGuide() { setGuide(false); try { localStorage.setItem(GUIDE_KEY, '1'); } catch {} }
-  function startRating(stand: Stand) { withName(() => setRateStand(stand)); }
+  function startRating(stand: Stand) { withName(() => { setPhotoMode(false); setRateStand(stand); }); }
+  function startPhotos(stand: Stand) { withName(() => { setPhotoMode(true); setRateStand(stand); }); }
   function moveHere(id: string) {
     setCurrent(id); saveCurrent(id); setSelected(id);
     store?.shareHere(id, profile.name.trim());
@@ -364,6 +370,11 @@ export default function Home() {
     if (!store || !rateStand) return;
     const review: Review = { id: reviewId(rateStand.id, profile.id), standId: rateStand.id, authorId: profile.id, author: profile.name.trim(), ...r };
     const result = await store.save(review);
+    if (photoMode) {
+      await refresh(store);
+      notify(result === 'synced' ? 'Fotos gespeichert.' : 'Auf dem Handy gespeichert. Wird hochgeladen, sobald es klappt.');
+      return;
+    }
     // Der Stand bleibt "Jetzt hier", bis jemand auf "Weiter" tippt.
     if (!current) { setCurrent(rateStand.id); saveCurrent(rateStand.id); }
     // Aktuellen Stand fertig bewertet: gleich fragen, wohin es weitergeht.
@@ -377,7 +388,7 @@ export default function Home() {
   }
   async function deleteRating(review: Review) {
     if (!store) return;
-    try { const result = await store.remove(review); await refresh(store); notify(result === 'synced' ? 'Bewertung gelöscht.' : 'Gelöscht. Die Gruppe sieht es, sobald wieder Verbindung da ist.'); }
+    try { const result = await store.remove(review); await refresh(store); notify(result === 'synced' ? (isRated(review) ? 'Bewertung gelöscht.' : 'Fotos gelöscht.') : 'Gelöscht. Die Gruppe sieht es, sobald wieder Verbindung da ist.'); }
     catch { notify('Löschen hat nicht geklappt. Bitte erneut versuchen.'); }
   }
   function saveName(e: React.FormEvent) {
@@ -428,7 +439,7 @@ export default function Home() {
       else { await navigator.clipboard.writeText(url); notify('Link kopiert.'); }
     } catch {}
   }
-  const ownRating = (s: Stand): Rating | undefined => { const r = byStand[s.id].find(x => x.authorId === profile.id); return r && { values: r.values, comment: r.comment, photos: r.photos, updated: r.updated }; };
+  const ownRating = (s: Stand): Rating | undefined => { const r = allReviews.find(x => x.standId === s.id && x.authorId === profile.id); return r && { values: r.values, comment: r.comment, photos: r.photos, updated: r.updated }; };
 
   return (
     <div className={`app${view === 'ranking' ? ' no-now' : ''}`}>
@@ -558,8 +569,9 @@ export default function Home() {
         </>}
 
         {!gate && view === 'photos' && <>
-          <PageHead label="Winter 2026" title="Momente" sub={photos.length ? plural(photos.length, 'Foto', 'Fotos') + ' aus der Gruppe' : 'Fotos aus euren Bewertungen erscheinen hier.'} />
-          {photos.length === 0 && <div className="card empty-card"><Camera size={30} /><h2>Noch keine Fotos</h2><p>Füge beim Bewerten ein Foto hinzu.</p></div>}
+          <PageHead label="Winter 2026" title="Momente" sub={photos.length ? plural(photos.length, 'Foto', 'Fotos') + ' aus der Gruppe' : 'Fotos aus der Gruppe erscheinen hier.'} />
+          <button type="button" className="btn ghost wide photo-add" onClick={() => startPhotos(nowStand)}><Camera size={17} /> Foto bei {nowStand.name}</button>
+          {photos.length === 0 && <div className="card empty-card"><Camera size={30} /><h2>Noch keine Fotos</h2><p>Mach ein Foto, mit oder ohne Bewertung.</p></div>}
           <div className="masonry">
             {photos.map((p, i) => (
               <button key={p.id} type="button" className="photo" onClick={() => setLightbox({ items: photos.map(q => ({ src: q.src, label: `${q.stand!.name} · ${q.author}` })), index: i })}>
@@ -603,7 +615,7 @@ export default function Home() {
             <div className="admin-body">
               <p className="muted">Alle Bewertungen der Gruppe als Tabelle, mit Ranking. Öffnet sich in Excel, Numbers oder Google Sheets.</p>
               <button type="button" className="btn ghost wide" disabled={!reviews.length} onClick={() => exportCsv(group || 'lokal', stands, reviews)}><Download size={17} /> Als Tabelle speichern (CSV)</button>
-              {isAdmin && <button type="button" className="btn ghost wide" onClick={() => exportBackup(group, stands, reviews, meta)}><Download size={17} /> Komplett-Backup (JSON)</button>}
+              {isAdmin && <button type="button" className="btn ghost wide" onClick={() => exportBackup(group, stands, allReviews, meta)}><Download size={17} /> Komplett-Backup (JSON)</button>}
             </div>
           </section>
           <div className="group-links">
@@ -623,7 +635,7 @@ export default function Home() {
 
         {!gate && view === 'admin' && isAdmin && store && <>
           <PageHead label="Nur für Admins" title="Admin" sub="Events erscheinen sofort bei allen in der Gruppe. Änderungen an Ständen sehen alle beim nächsten Laden." />
-          <AdminView group={group} store={store} stands={stands} adminKey={adminKey} adminName={profile.name} selfId={profile.id} currentId={now} events={events} people={crew.some(x => x.id === profile.id) ? crew : [{ id: profile.id, name: profile.name }, ...crew]} meta={meta} reviews={reviews}
+          <AdminView group={group} store={store} stands={stands} adminKey={adminKey} adminName={profile.name} selfId={profile.id} currentId={now} events={events} people={crew.some(x => x.id === profile.id) ? crew : [{ id: profile.id, name: profile.name }, ...crew]} meta={meta} reviews={allReviews}
             onStandsSaved={() => loadStands(store, group)} onReviewsChanged={() => { refresh(store); store.getMeta().then(setMeta, () => {}); store.listEvents().then(setEvents, () => {}); }} notify={notify} />
           <button type="button" className="link-btn" onClick={leaveAdmin}>Admin auf diesem Handy abmelden</button>
         </>}
@@ -649,7 +661,7 @@ export default function Home() {
       </nav>
       </div>}
 
-      {openStand && <StandSheet key={openStand.id} stand={stands.find(x => x.id === openStand.id) ?? openStand} onRename={isAdmin && live && store ? name => renameStand(openStand.id, name) : undefined} reviews={byStand[openStand.id]} ownId={profile.id} nasenId={meta.nasenmeisterId} isCurrent={openStand.id === now} onHere={() => moveHere(openStand.id)} onRoute={() => startRoute(openStand.id)} onClose={() => setOpenStand(null)} onRate={() => { const s = openStand; setOpenStand(null); startRating(s); }} onDelete={deleteRating} onPhoto={(items, index) => setLightbox({ items, index })} />}
+      {openStand && <StandSheet key={openStand.id} stand={stands.find(x => x.id === openStand.id) ?? openStand} onRename={isAdmin && live && store ? name => renameStand(openStand.id, name) : undefined} reviews={byStand[openStand.id]} photoOnly={photoOnly.filter(r => r.standId === openStand.id)} onPhotos={() => { const s = openStand; setOpenStand(null); startPhotos(s); }} ownId={profile.id} nasenId={meta.nasenmeisterId} isCurrent={openStand.id === now} onHere={() => moveHere(openStand.id)} onRoute={() => startRoute(openStand.id)} onClose={() => setOpenStand(null)} onRate={() => { const s = openStand; setOpenStand(null); startRating(s); }} onDelete={deleteRating} onPhoto={(items, index) => setLightbox({ items, index })} />}
       {activeEvent && !gate && <EventBanner key={activeEvent.id} event={activeEvent} stand={activeEvent.standId ? stands.find(x => x.id === activeEvent.standId) : undefined} podium={podium}
         onRoute={id => startRoute(id)} onClose={() => dismissEvent(activeEvent.id)} />}
       {styleOpen && <StyleSheet theme={theme} cup={cup} onTheme={chooseTheme} onCup={chooseCup} onClose={() => setStyleOpen(false)} />}
@@ -660,7 +672,7 @@ export default function Home() {
       {pickNext && <NextPicker stands={stands} current={nowStand} suggestion={nextStand.id} ownRated={ownRated} byStand={byStand}
         onPick={id => { setPickNext(false); moveHere(id); }} onClose={() => setPickNext(false)} />}
       {guide && !askName && <Guide theme={theme} onTheme={chooseTheme} onClose={closeGuide} />}
-      {rateStand && <RatingSheet key={rateStand.id} stand={rateStand} rating={ownRating(rateStand)} hint={hint} current={rateStand.id === now ? undefined : nowStand} onSwitch={() => { setRateStand(null); startRating(nowStand); }} onClose={() => setRateStand(null)} onSave={saveRating} />}
+      {rateStand && <RatingSheet key={`${rateStand.id}:${photoMode}`} photoOnly={photoMode} stand={rateStand} rating={ownRating(rateStand)} hint={hint} current={rateStand.id === now ? undefined : nowStand} onSwitch={() => { setRateStand(null); (photoMode ? startPhotos : startRating)(nowStand); }} onClose={() => setRateStand(null)} onSave={saveRating} />}
 
       <dialog ref={nameDialog} className="sheet name-dialog" aria-labelledby="name-title" onCancel={e => { if (firstName) e.preventDefault(); else { setAskName(null); setRenaming(false); } }}>
         <form onSubmit={saveName}>

@@ -211,6 +211,7 @@ h1, h2, .stats strong, .podium-score, .score-big > strong, .review-score, .rank-
 .rank-list b { font: 600 22px var(--display); color: var(--amber); }
 
 /* Fotos */
+.photo-add { margin-bottom: 14px; }
 .masonry { columns: 2; column-gap: 10px; }
 .photo { width: 100%; display: block; margin: 0 0 10px; padding: 0; overflow: hidden; break-inside: avoid; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); text-align: left; }
 .photo img { width: 100%; height: auto; }
