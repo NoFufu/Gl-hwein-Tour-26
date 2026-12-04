@@ -925,6 +925,3 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 .group-list-main small { font-size: 13px; }
 .group-list-actions { display: flex; gap: 6px; }
 .group-list .icon-btn { color: var(--muted); }
-
-/* „26“ als Umriss-Stempel hinter „Glüh“, in der Akzentfarbe des Designs. */
-:root[data-ui] .hero h1 em.hero-stamp { display: inline-block; font-size: .5em; font-style: normal; font-weight: 800; letter-spacing: 0; line-height: 1; color: var(--amber); background: none; -webkit-text-fill-color: currentColor; border: .09em solid currentColor; padding: .1em .3em .06em; border-radius: .3em; vertical-align: .6em; transform: rotate(-8deg); }
