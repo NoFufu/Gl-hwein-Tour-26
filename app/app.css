@@ -973,3 +973,11 @@ html.map-big-open, html.map-big-open body { overflow: hidden; }
 /* Richtungspfeil (Blickrichtung) am eigenen Standort */
 .me-heading { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: -1; }
 .me-heading svg { width: 100%; height: 100%; overflow: visible; }
+
+/* Wer fehlt noch an diesem Stand */
+.stand-missing { flex-basis: 100%; order: 2; font-size: 12.5px; color: var(--amber, var(--muted)); line-height: 1.3; }
+.stand-missing.all-done { color: var(--pine, var(--muted)); display: inline-flex; align-items: center; gap: 4px; }
+.missing-panel { margin-top: 4px; }
+.missing-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.missing-list li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 13.5px; }
+.missing-done { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; margin: 14px 0 0; }
