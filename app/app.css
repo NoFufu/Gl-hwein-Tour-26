@@ -654,8 +654,6 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 @keyframes pill-out { to { opacity: 0; transform: translate(-50%, -14px) scale(.9); } }
 
 /* Spruch im Hero (antippen = nächster) */
-.slogan { padding: 0; border: 0; background: none; text-align: left; color: var(--muted); font-size: 17px; line-height: 1.4; font-style: italic; max-width: 24ch; cursor: pointer; }
-.slogan:active { transform: scale(.98); }
 
 /* Karte: Auswahl mit Route-Knopf */
 .map-selected { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 0; border-top: 1px solid var(--line); }
@@ -832,7 +830,6 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
   background: #17181c; border-color: rgba(255, 255, 255, .07); box-shadow: none;
 }
 [data-theme="clean"] :where(.dock, .now-bar, .bottom-ui) { box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
-[data-theme="clean"] .slogan { font-style: normal; }
 [data-theme="clean"] .hero h1 em { font-style: normal; }
 [data-theme="clean"] .spotlight::before { display: none; }
 [data-theme="clean"] .shiny { letter-spacing: .12em; }
@@ -932,3 +929,13 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 .group-list-main small { font-size: 13px; }
 .group-list-actions { display: flex; gap: 6px; }
 .group-list .icon-btn { color: var(--muted); }
+
+/* Kopfbereich kompakt (Tour-Tag, Dez. 2026): ohne Spruch und ohne Ort/Datum. Oben „So funktioniert's“, darunter der Titel,
+   darunter der Knopf „Design“. Rechts nur noch der Bogen, ohne Knopf darunter. */
+.hero { align-items: center; min-height: 0; padding-bottom: 8px; }
+.hero-copy { gap: 8px; }
+.hero .how-link { min-height: 32px; font-size: 14px; }
+.hero-cup { height: 166px; }
+.hero-cup .paper-arch { inset: -10px 0 0 -6px; }
+.hero-copy .style-chip { position: static; transform: none; justify-self: start; margin-top: 4px; min-height: 34px; }
+.hero-copy .style-chip:active { transform: scale(.97); }
