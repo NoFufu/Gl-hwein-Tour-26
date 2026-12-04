@@ -49,14 +49,6 @@ function loadSeen(): string[] { try { return JSON.parse(localStorage.getItem(SEE
 const CURRENT_KEY = 'glueh26-current';
 const GUIDE_KEY = 'glueh26-guide-done';
 const MAP_KEY = 'glueh26-map';
-const slogans = [
-  'Ob rot, ob weiß – Hauptsache heiß!',
-  'Sieben Stopps. Null Ausreden.',
-  'Erst schnuppern, dann schlürfen, dann bewerten.',
-  'Die Nase entscheidet. Der Nasenmeister sowieso.',
-  'Kalte Finger, warme Becher, ehrliche Sterne.',
-  'Wer zuerst friert, zahlt die nächste Runde.',
-];
 function loadCurrent() { try { const id = localStorage.getItem(CURRENT_KEY) || ''; return stands.some(s => s.id === id) ? id : ''; } catch { return ''; } }
 function saveCurrent(id: string) { try { localStorage.setItem(CURRENT_KEY, id); } catch {} }
 
@@ -92,7 +84,6 @@ export default function Home() {
   const [noseOpen, setNoseOpen] = useState(false);
   const [onboard, setOnboard] = useState(false);
   const [invited, setInvited] = useState('');
-  const [slogan, setSlogan] = useState(0);
   const [flashLive, setFlashLive] = useState(false);
   const wasOnline = useRef(false);
   const [meta, setMeta] = useState<GroupMeta>({ nasenmeisterId: null, nasenmeisterName: null });
@@ -177,7 +168,6 @@ export default function Home() {
         if (localStorage.getItem(MAP_KEY) === 'zu') setMapOpen(false);
         if (p.name.trim() && !localStorage.getItem(GUIDE_KEY)) setGuide(true);
       } catch {}
-      setSlogan(Math.floor(Math.random() * slogans.length));
       const c = loadCurrent();
       if (c) { setCurrent(c); setSelected(c); }
       let code = loadGroupCode();
@@ -449,7 +439,6 @@ export default function Home() {
             <div className="hero-copy">
               <ShinyText>Bielefeld · 19.11.–30.12.</ShinyText>
               <h1>Tour de<br />Glüh <em>26</em></h1>
-              <button type="button" className="slogan" onClick={() => setSlogan(i => (i + 1) % slogans.length)} aria-label="Nächster Spruch">{slogans[slogan]}</button>
               <button type="button" className="how-link" onClick={() => setGuide(true)}><BookOpen size={15} /> So funktioniert's</button>
               {isNose && <button type="button" className="nose-btn" onClick={() => setNoseOpen(true)}><span aria-hidden="true">👃</span> Nasenmeister-Ansage</button>}
             </div>
