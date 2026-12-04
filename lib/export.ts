@@ -31,6 +31,6 @@ export function exportCsv(group: string, stands: Stand[], reviews: Review[]) {
 
 /** Vollständige Sicherung für Admins: Stände, Bewertungen und Nasenmeister als JSON. */
 export function exportBackup(group: string, stands: Stand[], reviews: Review[], meta: GroupMeta) {
-  const data = { app: 'Glühwein Tour 26', group, exportedAt: new Date().toISOString(), meta, stands, reviews };
+  const data = { app: 'Tour de Glüh', group, exportedAt: new Date().toISOString(), meta, stands, reviews };
   download(`gluehwein-tour-${group}-backup-${stamp()}.json`, JSON.stringify(data, null, 2), 'application/json');
 }

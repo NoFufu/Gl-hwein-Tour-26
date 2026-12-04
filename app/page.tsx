@@ -11,7 +11,6 @@ import NextPicker from '../components/NextPicker';
 import NoseBadge from '../components/ui/NoseBadge';
 import NoseSheet from '../components/NoseSheet';
 import StyleSheet from '../components/StyleSheet';
-import Intro from '../components/Intro';
 import Onboarding, { type NewGroup } from '../components/Onboarding';
 import PaperArch from '../components/PaperArch';
 import { exportBackup, exportCsv } from '../lib/export';
@@ -47,7 +46,6 @@ const SEEN_KEY = 'glueh26-seen-events';
 function loadSeen(): string[] { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch { return []; } }
 const CURRENT_KEY = 'glueh26-current';
 const GUIDE_KEY = 'glueh26-guide-done';
-const INTRO_KEY = 'glueh26-intro-seen';
 const MAP_KEY = 'glueh26-map';
 const slogans = [
   'Ob rot, ob weiß – Hauptsache heiß!',
@@ -90,7 +88,6 @@ export default function Home() {
   const [seen, setSeen] = useState<string[]>([]);
   const [pickNext, setPickNext] = useState(false);
   const [noseOpen, setNoseOpen] = useState(false);
-  const [intro, setIntro] = useState(false);
   const [onboard, setOnboard] = useState(false);
   const [invited, setInvited] = useState('');
   const [slogan, setSlogan] = useState(0);
@@ -179,7 +176,6 @@ export default function Home() {
         if (p.name.trim() && !localStorage.getItem(GUIDE_KEY)) setGuide(true);
       } catch {}
       setSlogan(Math.floor(Math.random() * slogans.length));
-      try { if (!isNew && !localStorage.getItem(INTRO_KEY) && !matchMedia('(prefers-reduced-motion: reduce)').matches) setIntro(true); } catch {}
       const c = loadCurrent();
       if (c) { setCurrent(c); setSelected(c); }
       let code = loadGroupCode();
@@ -232,7 +228,7 @@ export default function Home() {
   }
 
   useEffect(() => { if (lightbox) photoDialog.current?.showModal(); else photoDialog.current?.close(); }, [lightbox]);
-  useEffect(() => { if (askName && !intro) nameDialog.current?.showModal(); else nameDialog.current?.close(); }, [askName, intro]);
+  useEffect(() => { if (askName) nameDialog.current?.showModal(); else nameDialog.current?.close(); }, [askName]);
   // Verbindung nur kurz bestätigen; dauerhaft sichtbar ist nur ein Problem (offline oder wartende Uploads).
   useEffect(() => {
     const online = store?.mode === 'live' && sync.online;
@@ -317,7 +313,7 @@ export default function Home() {
     const p = group === HOME_GROUP ? ADMIN_PROFILE : { ...profileRef.current, name: profileRef.current.name.trim() || 'Admin' };
     setProfile(p); profileRef.current = p; saveProfile(p);
     saveAdminKey(group, key); setAdminDraft('');
-    try { localStorage.setItem(GUIDE_KEY, '1'); localStorage.setItem(INTRO_KEY, '1'); } catch {}
+    try { localStorage.setItem(GUIDE_KEY, '1'); } catch {}
     await connect(group);
     if (openAdmin) { setView('admin'); notify(`Hallo ${p.name}, du bist als Admin angemeldet.`); }
   }
@@ -327,7 +323,6 @@ export default function Home() {
     if (problem) notify(problem);
   }
   function leaveAdmin() { saveAdminKey(group, ''); setAdminKey(''); setView('group'); connect(group); }
-  function finishIntro() { setIntro(false); try { localStorage.setItem(INTRO_KEY, '1'); } catch {} }
   function closeGuide() { setGuide(false); try { localStorage.setItem(GUIDE_KEY, '1'); } catch {} }
   function startRating(stand: Stand) { withName(() => setRateStand(stand)); }
   function moveHere(id: string) {
@@ -395,7 +390,7 @@ export default function Home() {
   }
   function finishOnboarding() {
     setOnboard(false);
-    try { localStorage.setItem(GUIDE_KEY, '1'); localStorage.setItem(INTRO_KEY, '1'); } catch {}
+    try { localStorage.setItem(GUIDE_KEY, '1'); } catch {}
     const admin = profileRef.current.id === ADMIN_PROFILE.id;
     if (admin) setView('admin');
     notify(admin ? 'Alles bereit. Unter „Admin“ kannst du die Gruppe vorbereiten.' : `Willkommen in der Runde, ${profileRef.current.name}!`);
@@ -405,7 +400,7 @@ export default function Home() {
   async function shareInvite(code: string) {
     const url = code ? inviteLink(code) : location.href.split('#')[0];
     try {
-      if (navigator.share) await navigator.share({ title: 'Glühwein Tour 26', url });
+      if (navigator.share) await navigator.share({ title: 'Tour de Glüh', url });
       else { await navigator.clipboard.writeText(url); notify('Link kopiert.'); }
     } catch {}
   }
@@ -415,7 +410,6 @@ export default function Home() {
     <div className="app">
       <a className="skip-link" href="#inhalt">Zum Inhalt springen</a>
       <BackgroundScene palette={themeById(theme).scene} />
-      {intro && <Intro slogan={slogans[slogan]} onDone={finishIntro} />}
       {onboard && <Onboarding invited={invited} suggested="" onName={nameFromOnboarding} onJoin={joinFromOnboarding} onCreate={createGroup} onShare={shareInvite} onDone={finishOnboarding} />}
       {(syncProblem || flashLive) && !gate && (
         <button type="button" className={`status-pill ${syncProblem ? 'warn' : 'ok'}`} onClick={() => changeView('group')} role="status">
@@ -443,7 +437,7 @@ export default function Home() {
           <section className="hero">
             <div className="hero-copy">
               <ShinyText>Bielefeld · 19.11.–30.12.</ShinyText>
-              <h1>Glühwein<br />Tour <em>26.</em></h1>
+              <h1>Tour de<br /><em>Glüh.</em></h1>
               <button type="button" className="slogan" onClick={() => setSlogan(i => (i + 1) % slogans.length)} aria-label="Nächster Spruch">{slogans[slogan]}</button>
               <button type="button" className="how-link" onClick={() => setGuide(true)}><BookOpen size={15} /> So funktioniert's</button>
               {isNose && <button type="button" className="nose-btn" onClick={() => setNoseOpen(true)}><span aria-hidden="true">👃</span> Nasenmeister-Ansage</button>}
@@ -592,7 +586,6 @@ export default function Home() {
           <div className="group-links">
             <button type="button" className="link-btn" onClick={() => { setNameDraft(profile.name); setRenaming(true); setAskName(() => () => {}); }}>Du bist als {profile.name || 'Gast'} dabei · Namen ändern</button>
             {live && <button type="button" className="link-btn" onClick={() => { setCodeDraft(''); setGate(true); window.scrollTo({ top: 0 }); }}>Andere Gruppe beitreten oder erstellen</button>}
-            <button type="button" className="link-btn" onClick={() => setIntro(true)}>Start-Animation nochmal ansehen</button>
             {live && group && !isAdmin && (adminOpen
               ? <form className="admin-login" onSubmit={enterAdmin}><input value={adminDraft} onChange={e => setAdminDraft(e.target.value.toUpperCase())} placeholder={hasAdmin === false ? 'Code festlegen' : 'Admin-Code'} inputMode="numeric" autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label="Admin-Code" autoFocus /><button type="submit" className="btn ghost small" disabled={adminDraft.trim().length < 4}>Freischalten</button></form>
               : <button type="button" className="link-btn" onClick={() => setAdminOpen(true)}><KeyRound size={13} /> Admin-Login</button>)}
@@ -643,7 +636,7 @@ export default function Home() {
       }} />}
       {pickNext && <NextPicker stands={stands} current={nowStand} suggestion={nextStand.id} ownRated={ownRated} byStand={byStand} groupSize={groupSize}
         onPick={id => { setPickNext(false); moveHere(id); }} onClose={() => setPickNext(false)} />}
-      {guide && !askName && !intro && <Guide theme={theme} onTheme={chooseTheme} onClose={closeGuide} />}
+      {guide && !askName && <Guide theme={theme} onTheme={chooseTheme} onClose={closeGuide} />}
       {rateStand && <RatingSheet key={rateStand.id} stand={rateStand} rating={ownRating(rateStand)} hint={hint} current={rateStand.id === now ? undefined : nowStand} onSwitch={() => { setRateStand(null); startRating(nowStand); }} onClose={() => setRateStand(null)} onSave={saveRating} />}
 
       <dialog ref={nameDialog} className="sheet name-dialog" aria-labelledby="name-title" onCancel={e => { if (firstName) e.preventDefault(); else { setAskName(null); setRenaming(false); } }}>
