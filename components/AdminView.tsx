@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Beer, ChevronDown, Clock, Copy, ImagePlus, LoaderCircle, LocateFixed, Megaphone, Navigation, Pencil, Plus, RotateCcw, Trash2, Trophy, TriangleAlert, X, UserMinus } from 'lucide-react';
 import { defaultStands, fallbackImage, formatScore, stopNumber, type Stand } from '../lib/data';
 import { preparePhoto } from '../lib/storage';
-import { average, isRated, HOME_GROUP, type EventKind, type GroupInfo, type GroupEvent, type GroupMeta, type Review, type ReviewStore } from '../lib/reviews';
+import { average, isRated, TOUR_ID, HOME_GROUP, type EventKind, type GroupInfo, type GroupEvent, type GroupMeta, type Review, type ReviewStore } from '../lib/reviews';
 import Avatar from './ui/Avatar';
 import { eventIcons } from './EventBanner';
 
@@ -231,7 +231,7 @@ function MembersCard({ store, stands, reviews, people, selfId, meta, notify, onC
   const unrated = members.filter(m => !m.list.some(isRated)).length;
   // Zeile unter dem Namen: Bewertungen zählen, reine Foto-Einträge extra nennen.
   const summary = (list: Review[]) => { const n = list.filter(isRated).length, f = list.length - n; return [n ? `${n} ${n === 1 ? 'Bewertung' : 'Bewertungen'}` : 'Keine Bewertung', f ? `${f}× nur Fotos` : ''].filter(Boolean).join(' · '); };
-  const standName = (id: string) => stands.find(s => s.id === id)?.name ?? 'Gelöschter Stand';
+  const standName = (id: string) => id === TOUR_ID ? 'Tour-Fotos (ohne Stand)' : stands.find(s => s.id === id)?.name ?? 'Gelöschter Stand';
 
   async function run(task: () => Promise<void>, msg: string) {
     setBusy(true);

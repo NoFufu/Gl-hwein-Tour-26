@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowUpRight, BookOpen, Camera, Crown, Download, Navigation, KeyRound, Shield, Check, ChevronDown, ChevronRight, Copy, Palette, Images, Map, PartyPopper, Star, Trophy, Users, Wifi, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Camera, ImagePlus, Crown, Download, Navigation, KeyRound, Shield, Check, ChevronDown, ChevronRight, Copy, Palette, Images, Map, PartyPopper, Star, Trophy, Users, Wifi, WifiOff, X } from 'lucide-react';
 import RatingSheet from '../components/RatingSheet';
 import StandSheet from '../components/StandSheet';
 import Guide from '../components/Guide';
@@ -21,9 +21,10 @@ import CountUp from '../components/ui/CountUp';
 import ShinyText from '../components/ui/ShinyText';
 import SpotlightCard from '../components/ui/SpotlightCard';
 import Stars from '../components/ui/Stars';
+import HeartButton from '../components/ui/HeartButton';
 import { formatScore, setStands, stands, stopNumber, type Rating, type Stand } from '../lib/data';
 import type { RouteRequest } from '../components/TourMap';
-import { average, isRated, createGroupRecord, createStore, explainError, groupExists, loadAdminKey, saveAdminKey, ADMIN_PROFILE, HOME_GROUP, type GroupEvent, type GroupMeta, type Member, inviteLink, liveConfigured, loadGroupCode, loadProfile, newGroupCode, normalizeCode, reviewId, saveGroupCode, saveProfile, type Profile, type Review, type ReviewStore, type SyncStatus } from '../lib/reviews';
+import { average, isRated, TOUR_ID, type PhotoLike, createGroupRecord, createStore, explainError, groupExists, loadAdminKey, saveAdminKey, ADMIN_PROFILE, HOME_GROUP, type GroupEvent, type GroupMeta, type Member, inviteLink, liveConfigured, loadGroupCode, loadProfile, newGroupCode, normalizeCode, reviewId, saveGroupCode, saveProfile, type Profile, type Review, type ReviewStore, type SyncStatus } from '../lib/reviews';
 
 const TourMap = dynamic(() => import('../components/TourMap'), { ssr: false, loading: () => <div className="map-skeleton">Karte wird geladen …</div> });
 const BackgroundScene = dynamic(() => import('../components/BackgroundScene'), { ssr: false });
@@ -68,6 +69,7 @@ export default function Home() {
   const reviews = useMemo(() => allReviews.filter(isRated), [allReviews]);
   // Alle Mitglieder der Gruppe, auch ohne Bewertung. null = Supabase kennt die Liste (noch) nicht.
   const [members, setMembers] = useState<Member[] | null>(null);
+  const [likes, setLikes] = useState<PhotoLike[] | null>(null); // null = keine Herzen (Tabelle fehlt oder lokal)
   const [sync, setSync] = useState<SyncStatus>({ online: true, pending: 0, error: '' });
   const [loadError, setLoadError] = useState('');
   const [selected, setSelected] = useState(stands[0].id);
@@ -110,6 +112,7 @@ export default function Home() {
 
   const refresh = useCallback(async (s: ReviewStore) => {
     s.listMembers().then(setMembers, () => {});
+    s.listLikes().then(setLikes, () => {});
     try { setReviews(await s.list()); setLoadError(''); }
     catch (e) { setLoadError(`Bewertungen konnten gerade nicht geladen werden. ${explainError(e)}`); }
   }, []);
@@ -129,7 +132,7 @@ export default function Home() {
 
   const connect = useCallback(async (code: string) => {
     unsubscribeRef.current();
-    setMembers(null);
+    setMembers(null); setLikes(null);
     const key = loadAdminKey(code);
     const s = await createStore(() => profileRef.current, code, key);
     setStore(s);
@@ -280,7 +283,26 @@ export default function Home() {
   const ownRated = useMemo(() => new Set(reviews.filter(r => r.authorId === profile.id).map(r => r.standId)), [reviews, profile.id]);
   const ranked = useMemo(() => stands.filter(s => byStand[s.id].length).sort((a, b) => standAvg(b.id) - standAvg(a.id) || byStand[b.id].length - byStand[a.id].length), [byStand]); // eslint-disable-line react-hooks/exhaustive-deps
   // Fotos kommen aus allen Einträgen, auch aus Foto-Einträgen ohne Bewertung.
-  const photos = useMemo(() => allReviews.flatMap(r => r.photos.map(p => ({ ...p, author: r.author, stand: stands.find(s => s.id === r.standId) }))).filter(p => p.stand), [allReviews]);
+  // Tour-Fotos (ohne Stand) heißen einfach „Tour“. Neueste Einträge zuerst.
+  const photos = useMemo(() => [...allReviews].sort((a, b) => b.updated.localeCompare(a.updated)).flatMap(r => {
+    const place = r.standId === TOUR_ID ? 'Tour' : stands.find(s => s.id === r.standId)?.name;
+    return place ? r.photos.map(p => ({ ...p, author: r.author, place })) : [];
+  }), [allReviews, standsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  const likeInfo = useMemo(() => {
+    const m: Record<string, { count: number; mine: boolean }> = {};
+    for (const l of likes || []) { const e = (m[l.photoId] ||= { count: 0, mine: false }); e.count++; if (l.memberId === profile.id) e.mine = true; }
+    return m;
+  }, [likes, profile.id]);
+  async function toggleLike(photoId: string) {
+    if (!store || !likes) return;
+    const on = !likeInfo[photoId]?.mine, me = profile.id;
+    const without = (l: PhotoLike[] | null) => l && l.filter(x => !(x.photoId === photoId && x.memberId === me));
+    setLikes(l => on ? [...(without(l) || []), { photoId, memberId: me }] : without(l));
+    try { await store.setLike(photoId, on); }
+    catch { setLikes(l => on ? without(l) : [...(l || []), { photoId, memberId: me }]); notify('Das Herz ging gerade nicht durch. Bitte gleich nochmal.'); }
+  }
+  const heart = (id?: string) => likes && id ? <HeartButton count={likeInfo[id]?.count || 0} mine={!!likeInfo[id]?.mine} onToggle={() => toggleLike(id)} /> : null;
+  const tourStand: Stand = { ...stands[0], id: TOUR_ID, name: 'Tour-Fotos', place: 'Ohne Stand', wine: '' };
   const photoOnly = useMemo(() => allReviews.filter(r => !isRated(r) && r.photos.length), [allReviews]);
   const now = (current && stands.some(s => s.id === current) ? current : '') || stands.find(s => !ownRated.has(s.id))?.id || stands[0].id;
   const nowStand = standById(now);
@@ -369,6 +391,13 @@ export default function Home() {
   async function saveRating(r: Rating) {
     if (!store || !rateStand) return;
     const review: Review = { id: reviewId(rateStand.id, profile.id), standId: rateStand.id, authorId: profile.id, author: profile.name.trim(), ...r };
+    // Alle Fotos eines reinen Foto-Eintrags entfernt: Eintrag löschen.
+    if (photoMode && !isRated(review) && !review.photos.length) {
+      const removed = await store.remove(review);
+      await refresh(store);
+      notify(removed === 'synced' ? 'Fotos gelöscht.' : 'Gelöscht. Die Gruppe sieht es, sobald wieder Verbindung da ist.');
+      return;
+    }
     const result = await store.save(review);
     if (photoMode) {
       await refresh(store);
@@ -570,13 +599,19 @@ export default function Home() {
 
         {!gate && view === 'photos' && <>
           <PageHead label="Winter 2026" title="Momente" sub={photos.length ? plural(photos.length, 'Foto', 'Fotos') + ' aus der Gruppe' : 'Fotos aus der Gruppe erscheinen hier.'} />
-          <button type="button" className="btn ghost wide photo-add" onClick={() => startPhotos(nowStand)}><Camera size={17} /> Foto bei {nowStand.name}</button>
-          {photos.length === 0 && <div className="card empty-card"><Camera size={30} /><h2>Noch keine Fotos</h2><p>Mach ein Foto, mit oder ohne Bewertung.</p></div>}
+          <div className="photo-add">
+            <button type="button" className="btn ghost" onClick={() => startPhotos(nowStand)} aria-label={`Foto bei ${nowStand.name}, ohne Bewertung`}><Camera size={17} /> <span>Foto am Stand</span></button>
+            <button type="button" className="btn ghost" onClick={() => startPhotos(tourStand)}><ImagePlus size={17} /> <span>Foto ohne Stand</span></button>
+          </div>
+          {photos.length === 0 && <div className="card empty-card"><Camera size={30} /><h2>Noch keine Fotos</h2><p>Mach ein Foto, mit oder ohne Bewertung, oder einfach so von unterwegs.</p></div>}
           <div className="masonry">
             {photos.map((p, i) => (
-              <button key={p.id} type="button" className="photo" onClick={() => setLightbox({ items: photos.map(q => ({ src: q.src, label: `${q.stand!.name} · ${q.author}` })), index: i })}>
-                <img src={p.thumb || p.src} alt={`${p.stand!.name}, Foto von ${p.author}`} width={360} height={270} loading="lazy" decoding="async" /><span><strong>{p.stand!.name}</strong><small>{p.author}</small></span>
-              </button>
+              <div key={p.id} className="photo">
+                <button type="button" className="photo-open" onClick={() => setLightbox({ items: photos.map(q => ({ id: q.id, src: q.src, label: `${q.place} · ${q.author}` })), index: i })}>
+                  <img src={p.thumb || p.src} alt={`${p.place}, Foto von ${p.author}`} width={360} height={270} loading="lazy" decoding="async" /><span><strong>{p.place}</strong><small>{p.author}</small></span>
+                </button>
+                {heart(p.id)}
+              </div>
             ))}
           </div>
         </>}
@@ -672,7 +707,7 @@ export default function Home() {
       {pickNext && <NextPicker stands={stands} current={nowStand} suggestion={nextStand.id} ownRated={ownRated} byStand={byStand}
         onPick={id => { setPickNext(false); moveHere(id); }} onClose={() => setPickNext(false)} />}
       {guide && !askName && <Guide theme={theme} onTheme={chooseTheme} onClose={closeGuide} />}
-      {rateStand && <RatingSheet key={`${rateStand.id}:${photoMode}`} photoOnly={photoMode} stand={rateStand} rating={ownRating(rateStand)} hint={hint} current={rateStand.id === now ? undefined : nowStand} onSwitch={() => { setRateStand(null); (photoMode ? startPhotos : startRating)(nowStand); }} onClose={() => setRateStand(null)} onSave={saveRating} />}
+      {rateStand && <RatingSheet key={`${rateStand.id}:${photoMode}`} photoOnly={photoMode} stand={rateStand} rating={ownRating(rateStand)} hint={hint} current={rateStand.id === now || rateStand.id === TOUR_ID ? undefined : nowStand} onSwitch={() => { setRateStand(null); (photoMode ? startPhotos : startRating)(nowStand); }} onClose={() => setRateStand(null)} onSave={saveRating} />}
 
       <dialog ref={nameDialog} className="sheet name-dialog" aria-labelledby="name-title" onCancel={e => { if (firstName) e.preventDefault(); else { setAskName(null); setRenaming(false); } }}>
         <form onSubmit={saveName}>
@@ -685,7 +720,7 @@ export default function Home() {
           <button className="btn primary wide" type="submit"><Check size={18} /> Speichern</button>
         </form>
       </dialog>
-      <PhotoViewer state={lightbox} onIndex={showPhoto} onClose={closePhoto} />
+      <PhotoViewer state={lightbox} onIndex={showPhoto} onClose={closePhoto} extra={p => heart(p.id)} />
       {toast && <div className="toast" role="status"><Check size={17} />{toast}</div>}
     </div>
   );

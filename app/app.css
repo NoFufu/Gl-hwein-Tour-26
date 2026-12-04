@@ -211,12 +211,24 @@ h1, h2, .stats strong, .podium-score, .score-big > strong, .review-score, .rank-
 .rank-list b { font: 600 22px var(--display); color: var(--amber); }
 
 /* Fotos */
-.photo-add { margin-bottom: 14px; }
+.photo-add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.photo-add .btn { min-width: 0; padding: 0 10px; font-size: 14px; }
+.photo-add .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .masonry { columns: 2; column-gap: 10px; }
-.photo { width: 100%; display: block; margin: 0 0 10px; padding: 0; overflow: hidden; break-inside: avoid; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); text-align: left; }
+.photo { position: relative; width: 100%; display: block; margin: 0 0 10px; padding: 0; overflow: hidden; break-inside: avoid; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); text-align: left; }
+.photo-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .photo img { width: 100%; height: auto; }
-.photo span { display: grid; padding: 10px 12px; }
+.photo-open > span { display: grid; padding: 10px 12px; min-width: 0; }
+.photo:has(.heart-btn) .photo-open > span { padding-right: 62px; }
+.photo-open strong, .photo-open small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .photo small { color: var(--muted); font-size: 13px; }
+.photo .heart-btn { position: absolute; right: 8px; bottom: 9px; }
+.heart-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 4px; min-width: 40px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.heart-btn.on { color: #ff4d6d; border-color: rgba(255, 77, 109, .45); background: rgba(255, 77, 109, .12); }
+.heart-btn:active svg { transform: scale(1.25); }
+.lightbox p { align-items: center; }
+.tour-photo-intro { margin: 4px 0 6px; }
+.tour-photo-intro h2 { margin-bottom: 6px; }
 
 /* Gruppe */
 .me { display: flex; align-items: center; gap: 14px; padding: 16px; }

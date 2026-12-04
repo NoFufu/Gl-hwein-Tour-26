@@ -36,6 +36,10 @@ export interface ReviewStore {
   listMembers(): Promise<Member[] | null>;
   /** Dieses Handy in der Gruppe eintragen bzw. Namen aktualisieren. Schlägt still fehl, wenn die Tabelle fehlt. */
   registerMember(name: string): Promise<void>;
+  /** Herzen für Fotos. null = gibt es hier nicht (Tabelle photo_likes fehlt in Supabase, offline ohne Stand oder nur lokal). */
+  listLikes(): Promise<PhotoLike[] | null>;
+  /** Eigenes Herz setzen oder wegnehmen. Wirft, wenn es nicht geklappt hat. */
+  setLike(photoId: string, on: boolean): Promise<void>;
   /** Admin: jemanden aus der Gruppe werfen (Eintrag in der Mitgliederliste und seine Bewertungen). */
   removeMember(id: string): Promise<void>;
   status(): SyncStatus;
@@ -122,6 +126,9 @@ export function saveProfile(profile: Profile) {
 
 export const reviewId = (standId: string, authorId: string) => `${standId}:${authorId}`;
 /** Eine Review ohne Werte trägt nur Fotos: zählt nicht als Bewertung (Ranking, Schnitt, Zähler, CSV). */
+/** Stand-ID für Tour-Fotos ohne Stand (ein Eintrag pro Person, nur Fotos, keine Werte). */
+export const TOUR_ID = 'tour';
+export type PhotoLike = { photoId: string; memberId: string };
 export const isRated = (r: { values: number[] }) => r.values.some(v => v > 0);
 export const average = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0);
 
@@ -134,8 +141,9 @@ function localStore(profile: () => Profile): ReviewStore {
       const state = await loadTour();
       const p = profile();
       return stands
-        .filter(s => state.ratings[s.id])
-        .map(s => toReview(s.id, state.ratings[s.id], p));
+        .map(s => s.id).concat(TOUR_ID)
+        .filter(id => state.ratings[id])
+        .map(id => toReview(id, state.ratings[id], p));
     },
     async save(review) {
       const state = await loadTour();
@@ -158,6 +166,8 @@ function localStore(profile: () => Profile): ReviewStore {
     async getHere() { return null; },
     listMembers: async () => null,
     registerMember: async () => {},
+    listLikes: async () => null,
+    setLike: async () => { throw Error('Herzen gibt es nur mit gemeinsamer Datenbank.'); },
     removeMember: async () => { throw Error('Rauswerfen gibt es nur mit gemeinsamer Datenbank.'); },
     status: () => ({ online: true, pending: 0, error: '' }),
     onStatus() { return () => {}; },
@@ -217,7 +227,7 @@ async function liveStore(url: string, key: string, group: string, profile: () =>
   const db = client(adminKey);
   const isAdmin = adminKey ? await db.rpc('is_admin').abortSignal(timeout(8000)).then(r => r.data === true, () => false) : false;
   const local = localStore(profile);
-  const OUTBOX = `outbox:${group}`, CACHE = `cache:${group}`, MEMBERS = `members:${group}`;
+  const OUTBOX = `outbox:${group}`, CACHE = `cache:${group}`, MEMBERS = `members:${group}`, LIKES = `likes:${group}`;
   let outbox: Pending[] = (await kvGet<Pending[]>(OUTBOX).catch(() => undefined)) || [];
   let status: SyncStatus = { online: true, pending: outbox.length, error: '' };
   const statusListeners = new Set<(s: SyncStatus) => void>();
@@ -387,6 +397,30 @@ async function liveStore(url: string, key: string, group: string, profile: () =>
         if (!error) announce();
       } catch {}
     },
+    async listLikes() {
+      try {
+        const { data, error } = await db.from('photo_likes').select('photo_id, member_id').eq('group_code', group).limit(5000).abortSignal(timeout(10000));
+        if (error) {
+          // Tabelle fehlt: keine Herzen anzeigen (und nichts Altes aus dem Cache).
+          if (/PGRST205|42P01|schema cache|does not exist/i.test(`${error.code} ${error.message}`)) { kvSet(LIKES, null).catch(() => {}); return null; }
+          throw error;
+        }
+        const list = (data as { photo_id: string; member_id: string }[]).map(l => ({ photoId: l.photo_id, memberId: l.member_id }));
+        kvSet(LIKES, list).catch(() => {});
+        return list;
+      } catch {
+        // Offline: zuletzt bekannte Herzen.
+        return (await kvGet<PhotoLike[] | null>(LIKES).catch(() => undefined)) ?? null;
+      }
+    },
+    async setLike(photoId, on) {
+      const me = profile().id;
+      const { error } = on
+        ? await db.from('photo_likes').upsert({ group_code: group, photo_id: photoId, member_id: me }, { ignoreDuplicates: true }).abortSignal(timeout(10000))
+        : await db.from('photo_likes').delete().eq('group_code', group).eq('photo_id', photoId).eq('member_id', me).abortSignal(timeout(10000));
+      if (error) throw Error(explainError(error));
+      announce();
+    },
     status: () => status,
     onStatus(listener) { statusListeners.add(listener); return () => statusListeners.delete(listener); },
     flush,
@@ -395,6 +429,7 @@ async function liveStore(url: string, key: string, group: string, profile: () =>
       if (revError) throw Error(explainError(revError));
       const { error } = await db.from('group_members').delete().eq('group_code', group).eq('member_id', id).abortSignal(timeout(15000));
       if (error && !/PGRST205|schema cache/i.test(error.message)) throw Error(explainError(error));
+      await db.from('photo_likes').delete().eq('group_code', group).eq('member_id', id).then(() => {}, () => {});
       kvSet(MEMBERS, ((await kvGet<Member[]>(MEMBERS).catch(() => undefined)) || []).filter(m => m.id !== id)).catch(() => {});
       announce();
       listeners.forEach(l => l());
@@ -494,6 +529,7 @@ async function liveStore(url: string, key: string, group: string, profile: () =>
         const { error } = await db.from(table).delete().eq('group_code', group).abortSignal(timeout(15000));
         if (error) throw Error(explainError(error));
       }
+      await db.from('photo_likes').delete().eq('group_code', group).then(() => {}, () => {});
       outbox = []; persistOutbox(); setStatus({ error: '' });
       kvSet(CACHE, []).catch(() => {});
       announce(); send('meta', {});
