@@ -22,7 +22,7 @@ import SpotlightCard from '../components/ui/SpotlightCard';
 import Stars from '../components/ui/Stars';
 import { formatScore, setStands, stands, stopNumber, type Rating, type Stand } from '../lib/data';
 import type { RouteRequest } from '../components/TourMap';
-import { average, createGroupRecord, createStore, explainError, groupExists, loadAdminKey, saveAdminKey, ADMIN_PROFILE, HOME_GROUP, type GroupEvent, type GroupMeta, inviteLink, liveConfigured, loadGroupCode, loadProfile, newGroupCode, normalizeCode, reviewId, saveGroupCode, saveProfile, type Profile, type Review, type ReviewStore, type SyncStatus } from '../lib/reviews';
+import { average, createGroupRecord, createStore, explainError, groupExists, loadAdminKey, saveAdminKey, ADMIN_PROFILE, HOME_GROUP, type GroupEvent, type GroupMeta, type Member, inviteLink, liveConfigured, loadGroupCode, loadProfile, newGroupCode, normalizeCode, reviewId, saveGroupCode, saveProfile, type Profile, type Review, type ReviewStore, type SyncStatus } from '../lib/reviews';
 
 const TourMap = dynamic(() => import('../components/TourMap'), { ssr: false, loading: () => <div className="map-skeleton">Karte wird geladen …</div> });
 const BackgroundScene = dynamic(() => import('../components/BackgroundScene'), { ssr: false });
@@ -63,6 +63,8 @@ export default function Home() {
   const [codeDraft, setCodeDraft] = useState('');
   const unsubscribeRef = useRef<() => void>(() => {});
   const [reviews, setReviews] = useState<Review[]>([]);
+  // Alle Mitglieder der Gruppe, auch ohne Bewertung. null = Supabase kennt die Liste (noch) nicht.
+  const [members, setMembers] = useState<Member[] | null>(null);
   const [sync, setSync] = useState<SyncStatus>({ online: true, pending: 0, error: '' });
   const [loadError, setLoadError] = useState('');
   const [selected, setSelected] = useState(stands[0].id);
@@ -101,6 +103,7 @@ export default function Home() {
   const notify = (message: string) => { setToast(message); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 3200); };
 
   const refresh = useCallback(async (s: ReviewStore) => {
+    s.listMembers().then(setMembers, () => {});
     try { setReviews(await s.list()); setLoadError(''); }
     catch (e) { setLoadError(`Bewertungen konnten gerade nicht geladen werden. ${explainError(e)}`); }
   }, []);
@@ -120,6 +123,7 @@ export default function Home() {
 
   const connect = useCallback(async (code: string) => {
     unsubscribeRef.current();
+    setMembers(null);
     const key = loadAdminKey(code);
     const s = await createStore(() => profileRef.current, code, key);
     setStore(s);
@@ -239,6 +243,12 @@ export default function Home() {
     }
   }, [reviews, store, sync.pending, profile]);
 
+  // Beim Öffnen in der Gruppe eintragen (auch wer schon länger dabei ist), und nach jedem Namenswechsel.
+  useEffect(() => {
+    if (store?.mode !== 'live' || onboard || !profile.name.trim()) return;
+    store.registerMember(profile.name).then(() => store.listMembers().then(setMembers, () => {}));
+  }, [store, onboard, profile.name]);
+
   const byStand = useMemo(() => {
     const m: Record<string, Review[]> = {};
     for (const s of stands) m[s.id] = [];
@@ -251,6 +261,17 @@ export default function Home() {
     for (const r of reviews) { const e = (m[r.authorId] ||= { name: r.author, count: 0, sum: 0 }); e.count++; e.sum += average(r.values); }
     return Object.entries(m).map(([id, e]) => ({ id, ...e, avg: e.sum / e.count })).sort((a, b) => b.count - a.count);
   }, [reviews]);
+  // Tab „Gruppe“: alle Mitglieder, auch ohne Bewertung. Ohne Mitgliederliste in Supabase wie bisher nur, wer bewertet hat.
+  const crew = useMemo(() => {
+    if (!members) return people;
+    type Person = (typeof people)[number];
+    const rated: Record<string, Person> = Object.fromEntries(people.map(p => [p.id, p]));
+    const all: Record<string, Person> = {};
+    for (const m of members) all[m.id] = rated[m.id] ? { ...rated[m.id], name: m.name || rated[m.id].name } : { id: m.id, name: m.name, count: 0, sum: 0, avg: 0 };
+    for (const p of people) all[p.id] ||= p;
+    if (profile.name.trim()) all[profile.id] ||= { id: profile.id, name: profile.name, count: 0, sum: 0, avg: 0 };
+    return Object.values(all).filter(p => p.name.trim()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'de'));
+  }, [members, people, profile.id, profile.name]);
   const ownRated = useMemo(() => new Set(reviews.filter(r => r.authorId === profile.id).map(r => r.standId)), [reviews, profile.id]);
   const ranked = useMemo(() => stands.filter(s => byStand[s.id].length).sort((a, b) => standAvg(b.id) - standAvg(a.id) || byStand[b.id].length - byStand[a.id].length), [byStand]); // eslint-disable-line react-hooks/exhaustive-deps
   const photos = useMemo(() => reviews.flatMap(r => r.photos.map(p => ({ ...p, author: r.author, stand: stands.find(s => s.id === r.standId) }))).filter(p => p.stand), [reviews]);
@@ -547,7 +568,9 @@ export default function Home() {
         </>}
 
         {!gate && view === 'group' && <>
-          <PageHead label="Eure Runde" title="Gruppe" sub={people.length ? `${plural(people.length, 'Person hat', 'Leute haben')} schon bewertet.` : 'Noch hat niemand bewertet.'} />
+          <PageHead label="Eure Runde" title="Gruppe" sub={members
+            ? `${plural(crew.length, 'Person', 'Leute')} dabei · ${people.length ? `${people.length} ${people.length === 1 ? 'hat' : 'haben'} schon bewertet` : 'noch keine Bewertung'}.`
+            : people.length ? `${plural(people.length, 'Person hat', 'Leute haben')} schon bewertet.` : 'Noch hat niemand bewertet.'} />
           {(!live || syncProblem) && <section className="card sync-card">
             <WifiOff size={20} />
             <div>
@@ -559,14 +582,14 @@ export default function Home() {
               {live && sync.pending > 0 && <button type="button" className="btn ghost small" onClick={() => store?.flush()}>Jetzt erneut senden</button>}
             </div>
           </section>}
-          {people.length > 0 && <details className="card crew">
+          {crew.length > 0 && <details className="card crew" open>
             <summary>
-              <span className="crew-faces" aria-hidden="true">{people.slice(0, 5).map(p => <Avatar key={p.id} name={p.name} size={30} />)}</span>
-              <span className="crew-names">{crewLine(people.map(p => p.id === profile.id ? 'Du' : p.name))}</span>
+              <span className="crew-faces" aria-hidden="true">{crew.slice(0, 5).map(p => <Avatar key={p.id} name={p.name} size={30} />)}</span>
+              <span className="crew-names">{crewLine(crew.map(p => p.id === profile.id ? 'Du' : p.name))}</span>
               <ChevronDown size={18} className="crew-chevron" />
             </summary>
             <ul className="people">
-              {people.map(p => <li key={p.id}><Avatar name={p.name} size={34} /><span className="person"><strong>{p.name}{p.id === meta.nasenmeisterId && <NoseBadge compact />}{p.id === profile.id && <span className="you">Du</span>}</strong><small>{plural(p.count, 'Stand', 'Stände')} bewertet · im Schnitt {formatScore(p.avg)}</small></span><span className="progress"><i style={{ width: `${(p.count / stands.length) * 100}%` }} /></span></li>)}
+              {crew.map(p => <li key={p.id}><Avatar name={p.name} size={34} /><span className="person"><strong>{p.name}{p.id === meta.nasenmeisterId && <NoseBadge compact />}{p.id === profile.id && <span className="you">Du</span>}</strong><small>{p.count ? `${plural(p.count, 'Stand', 'Stände')} bewertet · im Schnitt ${formatScore(p.avg)}` : 'Noch nichts bewertet'}</small></span><span className="progress"><i style={{ width: `${(p.count / stands.length) * 100}%` }} /></span></li>)}
             </ul>
           </details>}
           <button type="button" className="btn primary wide" onClick={share}><Copy size={17} /> Freunde einladen</button>
@@ -598,7 +621,7 @@ export default function Home() {
 
         {!gate && view === 'admin' && isAdmin && store && <>
           <PageHead label="Nur für Admins" title="Admin" sub="Events erscheinen sofort bei allen in der Gruppe. Änderungen an Ständen sehen alle beim nächsten Laden." />
-          <AdminView group={group} store={store} stands={stands} adminKey={adminKey} adminName={profile.name} currentId={now} events={events} people={people.some(x => x.id === profile.id) ? people : [{ id: profile.id, name: profile.name }, ...people]} meta={meta} reviews={reviews}
+          <AdminView group={group} store={store} stands={stands} adminKey={adminKey} adminName={profile.name} currentId={now} events={events} people={crew.some(x => x.id === profile.id) ? crew : [{ id: profile.id, name: profile.name }, ...crew]} meta={meta} reviews={reviews}
             onStandsSaved={() => loadStands(store, group)} onReviewsChanged={() => { refresh(store); store.getMeta().then(setMeta, () => {}); store.listEvents().then(setEvents, () => {}); }} notify={notify} />
           <button type="button" className="link-btn" onClick={leaveAdmin}>Admin auf diesem Handy abmelden</button>
         </>}

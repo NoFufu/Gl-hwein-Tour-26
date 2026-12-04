@@ -12,6 +12,7 @@ export type Review = {
   updated: string;
 };
 export type Profile = { id: string; name: string };
+export type Member = { id: string; name: string };
 export type SyncMode = 'live' | 'local';
 export type SyncStatus = { online: boolean; pending: number; error: string };
 export type SaveResult = 'synced' | 'queued';
@@ -31,6 +32,10 @@ export interface ReviewStore {
   onHere(listener: (standId: string, by: string) => void): () => void;
   /** Zuletzt gesetzter Stand der Gruppe aus der Datenbank, für alle, die später dazukommen. null = keiner oder zu alt. */
   getHere(): Promise<{ standId: string; by: string } | null>;
+  /** Alle, die der Gruppe beigetreten sind, auch ohne Bewertung. null = unbekannt (Tabelle fehlt noch in Supabase oder nur lokal). */
+  listMembers(): Promise<Member[] | null>;
+  /** Dieses Handy in der Gruppe eintragen bzw. Namen aktualisieren. Schlägt still fehl, wenn die Tabelle fehlt. */
+  registerMember(name: string): Promise<void>;
   status(): SyncStatus;
   onStatus(listener: (s: SyncStatus) => void): () => void;
   /** Wartende Änderungen jetzt senden. */
@@ -147,6 +152,8 @@ function localStore(profile: () => Profile): ReviewStore {
     shareHere() {},
     onHere() { return () => {}; },
     async getHere() { return null; },
+    listMembers: async () => null,
+    registerMember: async () => {},
     status: () => ({ online: true, pending: 0, error: '' }),
     onStatus() { return () => {}; },
     flush: async () => {},
@@ -205,7 +212,7 @@ async function liveStore(url: string, key: string, group: string, profile: () =>
   const db = client(adminKey);
   const isAdmin = adminKey ? await db.rpc('is_admin').abortSignal(timeout(8000)).then(r => r.data === true, () => false) : false;
   const local = localStore(profile);
-  const OUTBOX = `outbox:${group}`, CACHE = `cache:${group}`;
+  const OUTBOX = `outbox:${group}`, CACHE = `cache:${group}`, MEMBERS = `members:${group}`;
   let outbox: Pending[] = (await kvGet<Pending[]>(OUTBOX).catch(() => undefined)) || [];
   let status: SyncStatus = { online: true, pending: outbox.length, error: '' };
   const statusListeners = new Set<(s: SyncStatus) => void>();
@@ -355,6 +362,26 @@ async function liveStore(url: string, key: string, group: string, profile: () =>
       } catch { return null; }
     },
     onHere(listener) { hereListeners.add(listener); return () => hereListeners.delete(listener); },
+    async listMembers() {
+      try {
+        const { data, error } = await db.from('group_members').select('member_id, name').eq('group_code', group).order('joined_at').abortSignal(timeout(10000));
+        if (error) throw error;
+        const list = (data as { member_id: string; name: string }[]).map(m => ({ id: m.member_id, name: m.name }));
+        kvSet(MEMBERS, list).catch(() => {});
+        return list;
+      } catch {
+        // Offline oder Tabelle fehlt: zuletzt bekannte Liste, sonst null (dann zählen nur Bewertungen).
+        return (await kvGet<Member[]>(MEMBERS).catch(() => undefined)) || null;
+      }
+    },
+    async registerMember(name) {
+      const clean = name.trim().slice(0, 40);
+      if (!clean) return;
+      try {
+        const { error } = await db.from('group_members').upsert({ group_code: group, member_id: profile().id, name: clean, last_seen: new Date().toISOString() }).abortSignal(timeout(10000));
+        if (!error) announce();
+      } catch {}
+    },
     status: () => status,
     onStatus(listener) { statusListeners.add(listener); return () => statusListeners.delete(listener); },
     flush,
@@ -433,6 +460,8 @@ async function liveStore(url: string, key: string, group: string, profile: () =>
     async renameAuthor(authorId, name) {
       const { error } = await db.from('reviews').update({ author: name }).eq('group_code', group).eq('author_id', authorId).abortSignal(timeout(12000));
       if (error) throw Error(explainError(error));
+      // Auch in der Mitgliederliste (falls es sie schon gibt). Fehler hier sind egal.
+      await db.from('group_members').update({ name }).eq('group_code', group).eq('member_id', authorId).then(() => {}, () => {});
       outbox = outbox.map(p => p.review.authorId === authorId ? { ...p, review: { ...p.review, author: name } } : p);
       persistOutbox();
       announce();
