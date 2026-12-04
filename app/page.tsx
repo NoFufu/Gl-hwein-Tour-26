@@ -280,6 +280,12 @@ export default function Home() {
     if (profile.name.trim()) all[profile.id] ||= { id: profile.id, name: profile.name, count: 0, sum: 0, avg: 0 };
     return Object.values(all).filter(p => p.name.trim()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'de'));
   }, [members, people, profile.id, profile.name]);
+  // Wer hat welchen Stand noch nicht bewertet? Nur mit Mitgliederliste, Foto-Einträge ohne Werte zählen nicht.
+  const missingAt = useCallback((standId: string) => {
+    if (!members) return null;
+    const done = new Set((byStand[standId] || []).map(r => r.authorId));
+    return crew.filter(p => !done.has(p.id)).map(p => ({ id: p.id, name: p.name }));
+  }, [members, crew, byStand]);
   const ownRated = useMemo(() => new Set(reviews.filter(r => r.authorId === profile.id).map(r => r.standId)), [reviews, profile.id]);
   const ranked = useMemo(() => stands.filter(s => byStand[s.id].length).sort((a, b) => standAvg(b.id) - standAvg(a.id) || byStand[b.id].length - byStand[a.id].length), [byStand]); // eslint-disable-line react-hooks/exhaustive-deps
   // Fotos kommen aus allen Einträgen, auch aus Foto-Einträgen ohne Bewertung.
@@ -548,6 +554,9 @@ export default function Home() {
                       <strong>{s.name}</strong>
                       <small>{s.place} · {s.wine}</small>
                       <span className="stand-meta">
+                        {(() => { const miss = missingAt(s.id); return miss && (miss.length
+                          ? <span className="stand-missing">Fehlt noch: {crewLine(miss.map(p => p.id === profile.id ? 'Du' : p.name))}</span>
+                          : rs.length > 0 && <span className="stand-missing all-done"><Check size={12} /> Alle haben bewertet</span>); })()}
                         {rs.length ? <><Stars value={avg} size={13} /><b>{formatScore(avg)}</b><span className="raters"><span className="stack">{rs.slice(0, 3).map(r => <Avatar key={r.id} name={r.author} size={18} />)}</span><span className="count">von {rs[0].author}{rs.length > 1 && ` + ${rs.length - 1}`}</span></span></> : <span className="count">Noch keine Bewertung</span>}
                       </span>
                     </span>
@@ -696,7 +705,7 @@ export default function Home() {
       </nav>
       </div>}
 
-      {openStand && <StandSheet key={openStand.id} stand={stands.find(x => x.id === openStand.id) ?? openStand} onRename={isAdmin && live && store ? name => renameStand(openStand.id, name) : undefined} reviews={byStand[openStand.id]} photoOnly={photoOnly.filter(r => r.standId === openStand.id)} onPhotos={() => { const s = openStand; setOpenStand(null); startPhotos(s); }} ownId={profile.id} nasenId={meta.nasenmeisterId} isCurrent={openStand.id === now} onHere={() => moveHere(openStand.id)} onRoute={() => startRoute(openStand.id)} onClose={() => setOpenStand(null)} onRate={() => { const s = openStand; setOpenStand(null); startRating(s); }} onDelete={deleteRating} onPhoto={(items, index) => setLightbox({ items, index })} />}
+      {openStand && <StandSheet key={openStand.id} stand={stands.find(x => x.id === openStand.id) ?? openStand} missing={missingAt(openStand.id)} onRename={isAdmin && live && store ? name => renameStand(openStand.id, name) : undefined} reviews={byStand[openStand.id]} photoOnly={photoOnly.filter(r => r.standId === openStand.id)} onPhotos={() => { const s = openStand; setOpenStand(null); startPhotos(s); }} ownId={profile.id} nasenId={meta.nasenmeisterId} isCurrent={openStand.id === now} onHere={() => moveHere(openStand.id)} onRoute={() => startRoute(openStand.id)} onClose={() => setOpenStand(null)} onRate={() => { const s = openStand; setOpenStand(null); startRating(s); }} onDelete={deleteRating} onPhoto={(items, index) => setLightbox({ items, index })} />}
       {activeEvent && !gate && <EventBanner key={activeEvent.id} event={activeEvent} stand={activeEvent.standId ? stands.find(x => x.id === activeEvent.standId) : undefined} podium={podium}
         onRoute={id => startRoute(id)} onClose={() => dismissEvent(activeEvent.id)} />}
       {styleOpen && <StyleSheet theme={theme} cup={cup} onTheme={chooseTheme} onCup={chooseCup} onClose={() => setStyleOpen(false)} />}

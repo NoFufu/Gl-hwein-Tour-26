@@ -11,8 +11,10 @@ import Radar from './ui/Radar';
 
 const dateFmt = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-export default function StandSheet({ stand, reviews, photoOnly = [], onPhotos, ownId, nasenId, isCurrent, onRate, onHere, onRoute, onDelete, onPhoto, onClose, onRename }: {
+export default function StandSheet({ stand, reviews, missing, photoOnly = [], onPhotos, ownId, nasenId, isCurrent, onRate, onHere, onRoute, onDelete, onPhoto, onClose, onRename }: {
   stand: Stand; reviews: Review[]; ownId: string;
+  /** Gruppenmitglieder, die diesen Stand noch nicht bewertet haben. null = Mitgliederliste unbekannt. */
+  missing?: { id: string; name: string }[] | null;
   /** Einträge nur mit Fotos, ohne Bewertung. Zählen nicht in Schnitt und Zähler. */
   photoOnly?: Review[]; onPhotos?: () => void; nasenId: string | null; isCurrent: boolean;
   onRate: () => void; onHere: () => void; onRoute: () => void; onDelete: (review: Review) => Promise<void>; onPhoto: (items: { src: string; label: string }[], index: number) => void; onClose: () => void;
@@ -99,6 +101,11 @@ export default function StandSheet({ stand, reviews, photoOnly = [], onPhotos, o
         </div>
         {onPhotos && <button type="button" className="btn ghost wide" onClick={onPhotos}><Camera size={17} /> Foto ohne Bewertung</button>}
         {!isCurrent && <button type="button" className="btn ghost wide" onClick={onHere}><MapPin size={17} /> Wir sind jetzt hier</button>}
+
+        {missing && (missing.length
+          ? <div className="missing-panel"><h3 className="sheet-heading">Fehlt noch <span>{missing.length}</span></h3>
+              <ul className="missing-list">{missing.map(p => <li key={p.id}><Avatar name={p.name} size={22} /><span>{p.id === ownId ? 'Du' : p.name}</span></li>)}</ul></div>
+          : reviews.length > 0 && <p className="missing-done"><Check size={15} /> Alle haben hier bewertet.</p>)}
 
         <h3 className="sheet-heading">Alle Bewertungen <span>{reviews.length}</span></h3>
         {sorted.length === 0 && <p className="empty">Sei die erste Person, die hier bewertet.</p>}
