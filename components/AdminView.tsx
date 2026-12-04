@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Beer, ChevronDown, Clock, Copy, ImagePlus, LoaderCircle, LocateFixed, Megaphone, Navigation, Pencil, Plus, RotateCcw, Trash2, Trophy, TriangleAlert, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Beer, ChevronDown, Clock, Copy, ImagePlus, LoaderCircle, LocateFixed, Megaphone, Navigation, Pencil, Plus, RotateCcw, Trash2, Trophy, TriangleAlert, X, UserMinus } from 'lucide-react';
 import { defaultStands, fallbackImage, formatScore, stopNumber, type Stand } from '../lib/data';
 import { preparePhoto } from '../lib/storage';
 import { average, HOME_GROUP, type EventKind, type GroupInfo, type GroupEvent, type GroupMeta, type Review, type ReviewStore } from '../lib/reviews';
@@ -16,8 +16,8 @@ const kinds: { id: EventKind; label: string; icon: typeof Clock }[] = [
 ];
 const timeFmt = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
 
-export default function AdminView({ group, store, stands, adminKey, adminName, currentId, events, people, meta, reviews, onStandsSaved, onReviewsChanged, notify }: {
-  group: string; store: ReviewStore; stands: Stand[]; adminKey: string; adminName: string; currentId: string; events: GroupEvent[];
+export default function AdminView({ group, store, stands, adminKey, adminName, selfId, currentId, events, people, meta, reviews, onStandsSaved, onReviewsChanged, notify }: {
+  group: string; store: ReviewStore; stands: Stand[]; adminKey: string; adminName: string; selfId: string; currentId: string; events: GroupEvent[];
   people: { id: string; name: string }[]; meta: GroupMeta; reviews: Review[];
   onStandsSaved: () => void; onReviewsChanged: () => void; notify: (msg: string) => void;
 }) {
@@ -135,7 +135,7 @@ export default function AdminView({ group, store, stands, adminKey, adminName, c
         </div>
       </section>
 
-      <MembersCard store={store} stands={stands} reviews={reviews} meta={meta} notify={notify} onChanged={onReviewsChanged} />
+      <MembersCard store={store} stands={stands} reviews={reviews} people={people} selfId={selfId} meta={meta} notify={notify} onChanged={onReviewsChanged} />
       <DangerCard store={store} reviews={reviews} notify={notify} onChanged={onReviewsChanged} />
       {group === HOME_GROUP && <AllGroupsCard store={store} notify={notify} />}
 
@@ -216,16 +216,19 @@ function StandEditor({ stand, isNew, store, notify, onSave, onDelete, onClose }:
 }
 
 /** Wer hat bewertet: Namen korrigieren, einzelne oder alle Bewertungen einer Person löschen. */
-function MembersCard({ store, stands, reviews, meta, notify, onChanged }: {
-  store: ReviewStore; stands: Stand[]; reviews: Review[]; meta: GroupMeta; notify: (m: string) => void; onChanged: () => void;
+function MembersCard({ store, stands, reviews, people, selfId, meta, notify, onChanged }: {
+  store: ReviewStore; stands: Stand[]; reviews: Review[]; people: { id: string; name: string }[]; selfId: string; meta: GroupMeta; notify: (m: string) => void; onChanged: () => void;
 }) {
   const [open, setOpen] = useState('');
   const [name, setName] = useState('');
-  const [confirm, setConfirm] = useState(''); // Review-ID oder "all:<authorId>"
+  const [confirm, setConfirm] = useState(''); // Review-ID, "all:<authorId>" oder "kick:<id>"
   const [busy, setBusy] = useState(false);
-  const members = Object.values(reviews.reduce<Record<string, { id: string; name: string; list: Review[] }>>((m, r) => {
-    (m[r.authorId] ||= { id: r.authorId, name: r.author, list: [] }).list.push(r); return m;
-  }, {})).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  // Alle Mitglieder, auch ohne Bewertung. Nach Namen sortiert, damit doppelte Accounts untereinander stehen.
+  const byId: Record<string, { id: string; name: string; list: Review[] }> = {};
+  for (const p of people) byId[p.id] = { id: p.id, name: p.name, list: [] };
+  for (const r of reviews) (byId[r.authorId] ||= { id: r.authorId, name: r.author, list: [] }).list.push(r);
+  const members = Object.values(byId).sort((a, b) => a.name.localeCompare(b.name, 'de') || b.list.length - a.list.length);
+  const unrated = members.filter(m => !m.list.length).length;
   const standName = (id: string) => stands.find(s => s.id === id)?.name ?? 'Gelöschter Stand';
 
   async function run(task: () => Promise<void>, msg: string) {
@@ -238,16 +241,16 @@ function MembersCard({ store, stands, reviews, meta, notify, onChanged }: {
 
   return (
     <section className="card admin-card">
-      <div className="card-head"><h2>Mitglieder</h2><span className="pill">{members.length} mit Bewertung</span></div>
+      <div className="card-head"><h2>Mitglieder</h2><span className="pill">{members.length} dabei{unrated ? ` · ${unrated} ohne Bewertung` : ''}</span></div>
       <div className="admin-body">
-        {!members.length && <p className="muted">Noch hat niemand bewertet.</p>}
-        {members.length > 0 && <p className="muted">Namen korrigieren oder Bewertungen löschen. Die Gruppe sieht Änderungen sofort.</p>}
+        {!members.length && <p className="muted">Noch ist niemand in der Gruppe.</p>}
+        {members.length > 0 && <p className="muted">Namen korrigieren, Bewertungen löschen oder Leute rauswerfen (z. B. doppelte Accounts ohne Bewertung). Die Gruppe sieht Änderungen sofort.</p>}
         <ul className="admin-members">
           {members.map(m => (
             <li key={m.id} className={open === m.id ? 'open' : ''}>
               <button type="button" className="member-row" aria-expanded={open === m.id} onClick={() => toggle(m.id, m.name)}>
                 <Avatar name={m.name} size={34} />
-                <span><strong>{m.name}{m.id === meta.nasenmeisterId && <span aria-label="Nasenmeister"> 👃</span>}</strong><small>{m.list.length} {m.list.length === 1 ? 'Bewertung' : 'Bewertungen'}</small></span>
+                <span><strong>{m.name}{m.id === meta.nasenmeisterId && <span aria-label="Nasenmeister"> 👃</span>}</strong><small>{m.list.length ? `${m.list.length} ${m.list.length === 1 ? 'Bewertung' : 'Bewertungen'}` : 'Keine Bewertung'}{m.id === selfId ? ' · Du' : ''}</small></span>
                 <ChevronDown size={18} />
               </button>
               {open === m.id && <div className="member-body">
@@ -268,6 +271,9 @@ function MembersCard({ store, stands, reviews, meta, notify, onChanged }: {
                 {confirm === `all:${m.id}`
                   ? <div className="review-own"><span>Alle {m.list.length} Bewertungen von {m.name} löschen?</span><button type="button" className="btn ghost small" onClick={() => setConfirm('')}>Behalten</button><button type="button" className="btn danger small" disabled={busy} onClick={() => run(() => store.removeReviews(m.list.map(r => r.id)), `Bewertungen von ${m.name} gelöscht.`)}>Löschen</button></div>
                   : m.list.length > 1 && <button type="button" className="link-btn" onClick={() => setConfirm(`all:${m.id}`)}><Trash2 size={14} /> Alle Bewertungen von {m.name} löschen</button>}
+                {m.id !== selfId && (confirm === `kick:${m.id}`
+                  ? <div className="review-own"><span>{m.name} aus der Gruppe werfen?{m.list.length ? ` Die ${m.list.length === 1 ? 'Bewertung' : `${m.list.length} Bewertungen`} verschwinden mit.` : ''}</span><button type="button" className="btn ghost small" onClick={() => setConfirm('')}>Behalten</button><button type="button" className="btn danger small" disabled={busy} onClick={() => run(async () => { await store.removeMember(m.id); setOpen(''); }, `${m.name} ist raus.`)}>Rauswerfen</button></div>
+                  : <button type="button" className="link-btn" onClick={() => setConfirm(`kick:${m.id}`)}><UserMinus size={14} /> {m.name} aus der Gruppe werfen</button>)}
               </div>}
             </li>
           ))}
