@@ -412,7 +412,7 @@ textarea { min-height: 84px; resize: vertical; }
 .now-bar { position: fixed; z-index: 9; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 76px); width: min(420px, calc(100% - 32px)); display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: 20px; border: 1px solid rgba(var(--accent-rgb), .45); background: rgba(var(--panel-rgb), .9); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); box-shadow: 0 12px 30px rgba(0, 0, 0, .4); }
 .now-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; }
 .now-info > span:last-child { min-width: 0; display: grid; }
-.now-info small { display: inline-flex; align-items: center; gap: 4px; color: var(--amber); font-size: 12px; font-weight: 600; }
+.now-info small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--amber); font-size: 12px; font-weight: 600; } /* „Jetzt hier · wechseln“ bleibt eine Zeile */
 .now-info strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .now-num { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--amber); color: var(--amber-ink); font-weight: 700; font-size: 13px; }
 .now-bar .btn { flex: none; white-space: nowrap; }
@@ -557,6 +557,7 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 .next-list img { width: 48px; height: 56px; border-radius: 12px; object-fit: cover; flex: none; }
 .next-main { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .next-main small { font-size: 12px; color: var(--muted); }
+[data-ui] .next-main small .here-tag { margin-left: 8px; } /* Abstand zwischen Ort und „Vorschlag“ */
 .next-main strong { font-size: 15px; }
 .next-meta { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
 .next-meta .done { margin-left: 6px; }
@@ -610,7 +611,7 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 .bottom-ui .now-bar { position: static; transform: none; width: auto; padding: 8px 8px 8px 12px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: rgba(var(--accent-rgb), .08); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .bottom-ui .now-num { width: 30px; height: 30px; font-size: 12px; }
 .bottom-ui .now-info strong { font-size: 15px; }
-.bottom-ui .now-bar .btn.small { min-height: 48px; padding: 0 18px; font-size: 15px; }
+.bottom-ui .now-bar .btn.small { min-height: 48px; padding: 0 14px; font-size: 15px; gap: 4px; }
 .bottom-ui .dock { position: static; transform: none; width: auto; padding: 5px 6px 6px; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .bottom-ui .dock button { min-height: 50px; padding: 6px 0; }
 .app { padding-bottom: calc(184px + env(safe-area-inset-bottom)); }
@@ -674,7 +675,8 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 [data-ui] .page-head h1 { font-size: 36px; line-height: 1.05; }
 [data-ui] .sheet h2, [data-ui] .rating-stand h2 { font-size: 22px; }
 [data-ui] h1, [data-ui] h2, [data-ui] .stand-main strong, [data-ui] .podium strong { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
-[data-ui] .podium strong { overflow-wrap: anywhere; } /* Fallback, wenn der Browser keine deutsche Silbentrennung kann */
+/* Ranking-Podest: weiche Trennstellen kommen aus softName() in page.tsx. */
+.app.no-now { padding-bottom: calc(118px + env(safe-area-inset-bottom)); } /* Ranking: ohne „Jetzt hier“-Leiste */
 
 /* Eyebrow: volles Gold (Kontrast ≥ 4.5:1), kein Dauer-Schimmer, ruhigere Laufweite */
 [data-ui] .shiny { color: var(--amber); background: none; -webkit-background-clip: border-box; background-clip: border-box; animation: none; letter-spacing: .08em; }
