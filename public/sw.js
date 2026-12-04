@@ -1,5 +1,5 @@
 // Offline-Cache für die Glühwein-Tour. Nur gleiche Herkunft, Karten-Kacheln bleiben außen vor.
-const CACHE = 'gluehwein26-v34';
+const CACHE = 'gluehwein26-v35';
 const TILES = 'gluehwein26-tiles';
 const BASE = new URL('./', self.location).pathname; // '/' oder '/<Repo-Name>/'
 const SHELL = [BASE, BASE + 'manifest.webmanifest', BASE + 'favicon-64.png', BASE + 'icon-192.png'];
@@ -40,11 +40,16 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') {
     // Seite: erst Netz, bei Fehler die zuletzt gespeicherte Startseite.
+    // Am HTTP-Cache vorbei: Beim Öffnen kommt so immer die neueste Version, ohne dass man aktualisieren muss.
     event.respondWith(
-      fetch(request)
+      fetch(request.url, { cache: 'no-store', credentials: 'same-origin' })
         .then(response => {
-          const copy = response.clone();
-          caches.open(CACHE).then(cache => cache.put(BASE, copy));
+          // Weiterleitung (z. B. ohne Schrägstrich am Ende) als echte Weiterleitung, sonst verweigert Safari die Seite.
+          if (response.redirected) return Response.redirect(response.url, 302);
+          if (response.ok && new URL(request.url).pathname === BASE) {
+            const copy = response.clone();
+            caches.open(CACHE).then(cache => cache.put(BASE, copy));
+          }
           return response;
         })
         .catch(() => caches.match(BASE))
