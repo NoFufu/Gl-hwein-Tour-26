@@ -19,7 +19,7 @@ export function exportCsv(group: string, stands: Stand[], reviews: Review[]) {
   const order = (r: Review) => stands.findIndex(s => s.id === r.standId);
   const rows = [...reviews].sort((a, b) => order(a) - order(b) || a.author.localeCompare(b.author)).map(r => {
     const s = stands.find(x => x.id === r.standId);
-    return [s ? stopNumber(s.id) : '', s?.name ?? r.standId, s?.place ?? '', r.author, ...r.values, num(average(r.values)), r.comment,
+    return [s ? stopNumber(s.id) : '', s?.name ?? r.standId, s?.place ?? '', r.author, ...criteria.map((_, i) => r.values[i] ?? ''), num(average(r.values)), r.comment,
       new Date(r.updated).toLocaleString('de-DE'), r.photos.filter(p => !p.src.startsWith('data:')).map(p => p.src).join(' ')];
   });
   const ranking = stands.map(s => { const rs = reviews.filter(r => r.standId === s.id); return { s, n: rs.length, avg: average(rs.map(r => average(r.values))) }; })
