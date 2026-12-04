@@ -46,6 +46,36 @@ async function walkingRoute(from: LngLat, to: LngLat): Promise<{ line: LngLat[];
   return { line: [from, to], meters: m, seconds: (m * 1.3) / 1.25, exact: false };
 }
 
+/** Blickrichtung aus dem Kompass des Handys. iPhone fragt einmal nach Erlaubnis, das geht nur direkt nach einem Tippen. */
+type CompassEvent = DeviceOrientationEvent & { webkitCompassHeading?: number };
+const headingListeners = new Set<(deg: number) => void>();
+let compassStarted = false;
+function onOrientation(e: CompassEvent) {
+  let deg: number | null = null;
+  if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) deg = e.webkitCompassHeading;
+  else if (e.absolute && typeof e.alpha === 'number') deg = 360 - e.alpha;
+  if (deg === null) return;
+  // Hochkant gehaltenes Handy; im Querformat die Drehung des Bildschirms ausgleichen.
+  deg = (deg + (screen.orientation?.angle || 0) + 360) % 360;
+  headingListeners.forEach(l => l(deg!));
+}
+/** Kompass-Ereignisse abonnieren. Ohne Erlaubnis (iPhone) kommen einfach keine an. */
+function listenCompass() {
+  if (compassStarted || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return;
+  compassStarted = true;
+  if ('ondeviceorientationabsolute' in window) addEventListener('deviceorientationabsolute' as 'deviceorientation', onOrientation as (e: DeviceOrientationEvent) => void);
+  addEventListener('deviceorientation', onOrientation as (e: DeviceOrientationEvent) => void);
+}
+/** Erlaubnis fragen (nur iPhone, nur direkt nach einem Tippen möglich). */
+let permissionAsked = false;
+function startCompass() {
+  listenCompass();
+  const Ev = typeof DeviceOrientationEvent !== 'undefined' ? DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } : null;
+  if (permissionAsked || !Ev || typeof Ev.requestPermission !== 'function') return;
+  permissionAsked = true;
+  Ev.requestPermission().catch(() => { permissionAsked = false; });
+}
+
 type Pt = { id: string; x: number; y: number; ox: number; oy: number };
 function layoutStands(w: number, h: number): Pt[] {
   if (!w || !h) return [];
@@ -207,12 +237,37 @@ export default function TourMap({ selected, current, ratedIds, route, onSelect, 
     return () => { document.documentElement.classList.remove('map-big-open'); removeEventListener('keydown', esc); };
   }, [big]);
 
+  // Richtungspfeil am eigenen Punkt: Kompass, sonst die Laufrichtung aus dem GPS.
+  const heading = useRef<number | null>(null), compassAt = useRef(0);
+  const applyHeading = () => {
+    const cone = me.current?.getElement().querySelector<HTMLElement>('.me-heading');
+    if (!cone || heading.current === null) return;
+    cone.style.transform = `rotate(${heading.current}deg)`;
+    cone.style.opacity = '1';
+  };
+  useEffect(() => {
+    const l = (deg: number) => { heading.current = deg; compassAt.current = Date.now(); applyHeading(); };
+    headingListeners.add(l);
+    // Android braucht keine Erlaubnis, dort läuft der Kompass gleich.
+    listenCompass();
+    // iPhone: Erlaubnis beim ersten Tippen irgendwo in der App.
+    const tap = () => startCompass();
+    addEventListener('pointerup', tap, { once: true });
+    return () => { headingListeners.delete(l); removeEventListener('pointerup', tap); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   function showMe(at: LngLat) {
     if (!map.current) return;
     if (me.current) { me.current.setLngLat(at); return; }
     const dot = document.createElement('span');
     dot.className = 'me-dot';
+    const cone = document.createElement('span');
+    cone.className = 'me-heading';
+    // Lichtkegel plus Pfeilspitze, zeigt nach oben (Norden) und wird mit der Blickrichtung gedreht.
+    cone.innerHTML = '<svg viewBox="-36 -36 72 72" aria-hidden="true"><defs><radialGradient id="me-cone" cx="0" cy="0" r="34" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5aa2ff" stop-opacity=".7"/><stop offset="1" stop-color="#5aa2ff" stop-opacity="0"/></radialGradient></defs><path d="M0 0 L-17 -32 A36 36 0 0 1 17 -32 Z" fill="url(#me-cone)"/><path d="M0 -27 L8 -13 L0 -16 L-8 -13 Z" fill="#5aa2ff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
+    dot.appendChild(cone);
     me.current = new maplibregl.Marker({ element: dot }).setLngLat(at).addTo(map.current);
+    applyHeading();
   }
 
   // Standort laufend beobachten und die Karte mitführen (nur in der Nähe der Tour, sonst bleibt die Übersicht).
@@ -223,6 +278,10 @@ export default function TourMap({ selected, current, ratedIds, route, onSelect, 
       const at: LngLat = [p.coords.longitude, p.coords.latitude];
       here.current = at;
       showMe(at);
+      // Ohne Kompass: Laufrichtung aus dem GPS, sobald man sich bewegt.
+      if (Date.now() - compassAt.current > 5000 && typeof p.coords.heading === 'number' && !Number.isNaN(p.coords.heading) && (p.coords.speed ?? 0) > 0.5) {
+        heading.current = p.coords.heading; applyHeading();
+      }
       if (!follow.current || routeOpen.current || !nearTour(at) || !map.current) return;
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       map.current.easeTo({ center: at, zoom: first ? 16.5 : map.current.getZoom(), duration: still ? 0 : first ? 600 : 400 });
@@ -261,6 +320,7 @@ export default function TourMap({ selected, current, ratedIds, route, onSelect, 
   }, [route?.n, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function locate() {
+    startCompass();
     setLocating(true);
     const at = await position();
     setLocating(false);
