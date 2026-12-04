@@ -21,7 +21,7 @@ export default function Radar({ labels, group, own, size = 220 }: { labels: stri
       <polygon points={poly(group, grow)} className="radar-group" />
       {own && <polygon points={poly(own, grow)} className="radar-own" />}
       {group.map((v, i) => { const [x, y] = pt(i, (v / 5) * grow); return <circle key={i} cx={x} cy={y} r="3" className="radar-dot" />; })}
-      {labels.map((l, i) => { const [x, y] = pt(i, 1.2); return <text key={l} x={x} y={y} textAnchor={Math.abs(x - c) < 4 ? 'middle' : x > c ? 'start' : 'end'} dominantBaseline="middle" className="radar-label">{l.split(' ')[0].replace('Schlotzigkeitsfaktor', 'Schlotzig')}</text>; })}
+      {labels.map((l, i) => { const [x, y] = pt(i, 1.2); return <text key={l} x={x} y={y} textAnchor={Math.abs(x - c) < 4 ? 'middle' : x > c ? 'start' : 'end'} dominantBaseline="middle" className="radar-label">{l.split(' ')[0]}</text>; })}
     </svg>
   );
 }

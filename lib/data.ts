@@ -4,7 +4,7 @@ export type TourPhoto = { id: string; src: string; name: string; thumb?: string 
 export type Rating = { values: number[]; comment: string; photos: TourPhoto[]; updated: string };
 export type TourState = { name: string; ratings: Record<string, Rating> };
 export const initialState: TourState = { name: '', ratings: {} };
-export const criteria = ['Geschmack', 'Temperatur', 'Atmosphäre', 'Preis / Leistung', 'Schlotzigkeitsfaktor'];
+export const criteria = ['Geschmack', 'Temperatur', 'Atmosphäre', 'Preis / Leistung', 'Würze'];
 export type StandSource = { title: string; url: string };
 export type Stand = {
  id: string; name: string; place: string; wine: string; description: string;
