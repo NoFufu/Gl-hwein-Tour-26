@@ -939,3 +939,13 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 .hero-cup .paper-arch { inset: -10px 0 0 -6px; }
 .hero-copy .style-chip { position: static; transform: none; justify-self: start; margin-top: 4px; min-height: 34px; }
 .hero-copy .style-chip:active { transform: scale(.97); }
+
+/* Karte im Vollbild (Knopf oben rechts oder Doppeltippen) */
+.map-size { position: absolute; right: 12px; top: 12px; z-index: 5; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; border: 1px solid var(--line); background: rgba(var(--panel-rgb), .9); color: var(--ink); }
+[data-ui] .map-size { border-radius: 999px; }
+.map-slot { height: 240px; }
+.map-wrap.big { position: fixed; inset: 0; z-index: 1000; height: 100vh; height: 100dvh; background: var(--bg, #111); }
+.map-wrap.big .map { position: absolute; inset: 0; height: 100% !important; }
+.map-wrap.big .map-size { top: calc(env(safe-area-inset-top, 0px) + 12px); }
+.map-wrap.big .map-tools { bottom: calc(env(safe-area-inset-bottom, 0px) + 30px); }
+html.map-big-open, html.map-big-open body { overflow: hidden; }

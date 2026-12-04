@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import maplibregl from 'maplibre-gl';
-import { Footprints, LoaderCircle, LocateFixed, RotateCcw, X } from 'lucide-react';
+import { Footprints, LoaderCircle, LocateFixed, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
 import { stands, stopNumber } from '../lib/data';
 
 type LngLat = [number, number];
@@ -113,6 +113,18 @@ export default function TourMap({ selected, current, ratedIds, route, onSelect, 
   const [overlay, setOverlay] = useState<HTMLElement | null>(null), [frame, setFrame] = useState(0);
   const [note, setNote] = useState(''), [locating, setLocating] = useState(false);
   const [info, setInfo] = useState<RouteInfo | null>(null);
+  // Vollbild: per Knopf oder Doppeltippen. Dort bewegt ein Finger die Karte, Doppeltippen zoomt.
+  const [big, setBig] = useState(false);
+  const bigRef = useRef(false);
+  bigRef.current = big;
+  const slot = useRef<HTMLDivElement>(null), wrap = useRef<HTMLDivElement>(null);
+  // Im Vollbild hängt die Karte direkt am <body>: Animationen und Filter der Karten-Box würden position: fixed sonst einsperren.
+  useLayoutEffect(() => {
+    const w = wrap.current, s = slot.current;
+    if (!w || !s) return;
+    if (big) document.body.appendChild(w);
+    return () => { if (w.parentNode !== s) s.appendChild(w); };
+  }, [big]);
   // Folgen: Die Karte bleibt auf dem eigenen Standort, bis man sie selbst verschiebt. Der Standort-Knopf schaltet es wieder ein.
   const follow = useRef(true), here = useRef<LngLat | null>(null), routeOpen = useRef(false);
   select.current = onSelect;
@@ -124,7 +136,7 @@ export default function TourMap({ selected, current, ratedIds, route, onSelect, 
     try {
       m = new maplibregl.Map({
         container: host.current, style: 'https://tiles.openfreemap.org/styles/positron', center: stands[0].coords, zoom: 16.2,
-        attributionControl: { compact: true }, pitch: 0, dragRotate: false, touchPitch: false,
+        attributionControl: { compact: true }, pitch: 0, dragRotate: false, touchPitch: false, doubleClickZoom: false,
         // Ein Finger scrollt die Seite, zwei Finger bewegen die Karte.
         cooperativeGestures: true,
         locale: {
@@ -157,6 +169,8 @@ export default function TourMap({ selected, current, ratedIds, route, onSelect, 
         m.fitBounds(tourBounds(), { padding: 40, maxZoom: 16.5, duration: 0 });
       });
       m.on('move', () => setFrame(f => f + 1));
+      // Klein: Doppeltippen macht die Karte groß. Groß: Doppeltippen zoomt wie gewohnt.
+      m.on('dblclick', e => { if (!bigRef.current) { e.preventDefault(); setBig(true); } });
       m.on('dragstart', () => { follow.current = false; });
       m.on('error', () => { if (!m.isStyleLoaded()) setFailed(true); });
     } catch { setFailed(true); }
@@ -177,6 +191,21 @@ export default function TourMap({ selected, current, ratedIds, route, onSelect, 
     if (!loaded || route || (follow.current && nearTour(here.current))) return;
     map.current?.easeTo({ center: coordsOf(selected), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450 });
   }, [selected, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const m = map.current;
+    if (m) {
+      if (big) { m.cooperativeGestures.disable(); m.doubleClickZoom.enable(); }
+      else { m.cooperativeGestures.enable(); m.doubleClickZoom.disable(); }
+      // Nach dem Größenwechsel neu zeichnen (zweimal: sofort und nach dem Layout).
+      m.resize(); requestAnimationFrame(() => m.resize());
+    }
+    if (!big) return;
+    document.documentElement.classList.add('map-big-open');
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setBig(false); };
+    addEventListener('keydown', esc);
+    return () => { document.documentElement.classList.remove('map-big-open'); removeEventListener('keydown', esc); };
+  }, [big]);
 
   function showMe(at: LngLat) {
     if (!map.current) return;
@@ -252,7 +281,8 @@ export default function TourMap({ selected, current, ratedIds, route, onSelect, 
   void frame;
 
   return (
-    <div className="map-wrap">
+    <div ref={slot} className="map-slot">
+    <div ref={wrap} className={`map-wrap${big ? ' big' : ''}`} onDoubleClick={() => { if (failed && !big) setBig(true); }}>
       <div ref={host} className="map" aria-label="Karte der Weihnachtsmarkt-Stopps in Bielefeld" />
       {overlay && createPortal(
         <svg className="map-lines" aria-hidden="true">
@@ -261,6 +291,7 @@ export default function TourMap({ selected, current, ratedIds, route, onSelect, 
         </svg>, overlay)}
       {!loaded && !failed && <div className="map-loading">Karte wird geladen …</div>}
       {failed && <SchemeMap selected={selected} current={current} ratedIds={ratedIds} onSelect={onSelect} />}
+      <button type="button" className="map-size" aria-label={big ? 'Karte verkleinern' : 'Karte groß machen'} aria-pressed={big} onClick={() => setBig(b => !b)}>{big ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>
       {!failed && !info && <div className="map-tools">
         <button type="button" aria-label="Meinen Standort anzeigen" disabled={locating} onClick={locate}>{locating ? <LoaderCircle className="spin" size={18} /> : <LocateFixed size={19} />}</button>
         <button type="button" aria-label="Alle Tourstopps anzeigen" onClick={() => { follow.current = false; map.current?.fitBounds(tourBounds(), { padding: 40, maxZoom: 16.5, duration: 400 }); }}><RotateCcw size={18} /></button>
@@ -274,6 +305,7 @@ export default function TourMap({ selected, current, ratedIds, route, onSelect, 
         <button type="button" className="icon-btn" aria-label="Route schließen" onClick={onRouteClose}><X size={18} /></button>
       </div>}
       {note && <p className="location-note" role="status">{note}</p>}
+    </div>
     </div>
   );
 }
