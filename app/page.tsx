@@ -35,6 +35,8 @@ const nav: { id: View; label: string; icon: typeof Map }[] = [
   { id: 'group', label: 'Gruppe', icon: Users },
 ];
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** Weiche Trennstellen in langen zusammengesetzten Standnamen, damit es auf dem Handy „Weihnachts-pyramide“ heißt und nicht „Weihnachtspy-ramide“. */
+const softName = (name: string) => name.replace(/(Weihnachts|Feuerzangen|Glühwein|Winter|Glüh|Advents|Kirch|Stern)(?=\p{Ll}{4,})/gu, '$1\u00AD');
 /** „Du, Anna und 3 weitere“ */
 function crewLine(names: string[]) {
   if (names.length <= 3) return names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : names[0];
@@ -268,7 +270,6 @@ export default function Home() {
   const after = [...stands.slice(nowIndex + 1), ...stands.slice(0, nowIndex)];
   const nextStand = after.find(s => !ownRated.has(s.id)) || after[0];
   const allDone = ownRated.size === stands.length;
-  const groupSize = people.length;
   const live = store?.mode === 'live';
   const isAdmin = !!adminKey;
   const syncProblem = live && (!sync.online || sync.pending > 0);
@@ -407,7 +408,7 @@ export default function Home() {
   const ownRating = (s: Stand): Rating | undefined => { const r = byStand[s.id].find(x => x.authorId === profile.id); return r && { values: r.values, comment: r.comment, photos: r.photos, updated: r.updated }; };
 
   return (
-    <div className="app">
+    <div className={`app${view === 'ranking' ? ' no-now' : ''}`}>
       <a className="skip-link" href="#inhalt">Zum Inhalt springen</a>
       <BackgroundScene palette={themeById(theme).scene} />
       {onboard && <Onboarding invited={invited} suggested="" onName={nameFromOnboarding} onJoin={joinFromOnboarding} onCreate={createGroup} onShare={shareInvite} onDone={finishOnboarding} />}
@@ -451,7 +452,7 @@ export default function Home() {
           <section className="progress-card" aria-label="Fortschritt der Tour">
             <div className="progress-top">
               <p><strong><CountUp value={ownRated.size} /></strong> von {stands.length} Stopps bewertet</p>
-              <span>{plural(people.length, 'Person', 'Leute')} · {plural(reviews.length, 'Bewertung', 'Bewertungen')}</span>
+              <span>{plural(reviews.length, 'Bewertung', 'Bewertungen')} von {plural(people.length, 'Person', 'Leuten')}</span>
             </div>
             <div className="progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={stands.length} aria-valuenow={ownRated.size}>
               {stands.map(st => <i key={st.id} className={ownRated.has(st.id) ? 'on' : st.id === now ? 'now' : ''} />)}
@@ -478,12 +479,11 @@ export default function Home() {
             <div className="stand-list">
               {stands.map(s => {
                 const rs = byStand[s.id], avg = standAvg(s.id), done = ownRated.has(s.id);
-                const everyone = groupSize > 1 && rs.length >= groupSize;
                 return (
                   <SpotlightCard key={s.id} className={`stand-card${done ? ' is-done' : ''}${s.id === now ? ' is-now' : ''}`} onClick={() => setOpenStand(s)} label={`${s.name}, ${plural(rs.length, 'Bewertung', 'Bewertungen')}`}>
                     <span className="stand-thumb"><img src={s.thumb || s.image} alt="" width={64} height={76} loading="lazy" decoding="async" />{done && <span className="tick" aria-hidden="true"><Check size={22} strokeWidth={3} /></span>}</span>
                     <span className="stand-main">
-                      <span className="stand-num">{stopNumber(s.id)}{s.id === now && <span className="here-tag">Jetzt hier</span>}{done && <span className="done"><Check size={11} /> abgehakt</span>}{everyone && <span className="done all">alle durch</span>}</span>
+                      <span className="stand-num">{stopNumber(s.id)}{s.id === now && <span className="here-tag">Jetzt hier</span>}{done && <span className="done"><Check size={11} /> abgehakt</span>}</span>
                       <strong>{s.name}</strong>
                       <small>{s.place} · {s.wine}</small>
                       <span className="stand-meta">
@@ -509,7 +509,7 @@ export default function Home() {
                     <img src={s.thumb || s.image} alt="" width={96} height={96} />
                     {i === 0 && <span className="crown" aria-hidden="true"><Crown size={22} /></span>}
                     <span className="medal">{i + 1}</span>
-                    <strong>{s.name}</strong>
+                    <strong>{softName(s.name)}</strong>
                     <span className="podium-score"><CountUp value={standAvg(s.id)} decimals={1} /></span>
                     <small>{plural(byStand[s.id].length, 'Bewertung', 'Bewertungen')}</small>
                   </button>
@@ -549,7 +549,7 @@ export default function Home() {
         </>}
 
         {!gate && view === 'group' && <>
-          <PageHead label="Eure Runde" title="Gruppe" sub={people.length ? `${plural(people.length, 'Person ist', 'Leute sind')} dabei.` : 'Noch hat niemand bewertet.'} />
+          <PageHead label="Eure Runde" title="Gruppe" sub={people.length ? `${plural(people.length, 'Person hat', 'Leute haben')} schon bewertet.` : 'Noch hat niemand bewertet.'} />
           {(!live || syncProblem) && <section className="card sync-card">
             <WifiOff size={20} />
             <div>
@@ -607,7 +607,7 @@ export default function Home() {
       </main>
 
       {!gate && <div className="bottom-ui">
-      <div className="now-bar" aria-label="Aktueller Stand">
+      {view !== 'ranking' && <div className="now-bar" aria-label="Aktueller Stand">
         <button type="button" className="now-info" onClick={() => setPickNext(true)} aria-label={`Jetzt hier: ${nowStand.name}. Stand wechseln`}>
           <span className="now-num">{stopNumber(now)}</span>
           <span><small><MapPin size={11} /> Jetzt hier · <u>wechseln</u></small><strong>{nowStand.name}</strong></span>
@@ -617,7 +617,7 @@ export default function Home() {
           : allDone
             ? <button type="button" className="btn ghost small" onClick={() => changeView('ranking')}><PartyPopper size={15} /> Ranking</button>
             : <button type="button" className="btn ghost small" onClick={() => setPickNext(true)}>Nächster Stand <ChevronRight size={15} /></button>}
-      </div>
+      </div>}
 
       <nav className={`dock${isAdmin ? ' five' : ''}`} aria-label="Hauptnavigation">
         {tabs.map(({ id, label, icon: Icon }) => (
@@ -634,7 +634,7 @@ export default function Home() {
         try { await store.sendEvent({ kind: 'nase', title, body, standId: null, endsAt: null }); notify('Ansage an alle geschickt.'); }
         catch (e) { notify(e instanceof Error ? e.message : 'Senden hat nicht geklappt.'); throw e; }
       }} />}
-      {pickNext && <NextPicker stands={stands} current={nowStand} suggestion={nextStand.id} ownRated={ownRated} byStand={byStand} groupSize={groupSize}
+      {pickNext && <NextPicker stands={stands} current={nowStand} suggestion={nextStand.id} ownRated={ownRated} byStand={byStand}
         onPick={id => { setPickNext(false); moveHere(id); }} onClose={() => setPickNext(false)} />}
       {guide && !askName && <Guide theme={theme} onTheme={chooseTheme} onClose={closeGuide} />}
       {rateStand && <RatingSheet key={rateStand.id} stand={rateStand} rating={ownRating(rateStand)} hint={hint} current={rateStand.id === now ? undefined : nowStand} onSwitch={() => { setRateStand(null); startRating(nowStand); }} onClose={() => setRateStand(null)} onSave={saveRating} />}

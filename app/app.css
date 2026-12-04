@@ -674,7 +674,8 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 [data-ui] .page-head h1 { font-size: 36px; line-height: 1.05; }
 [data-ui] .sheet h2, [data-ui] .rating-stand h2 { font-size: 22px; }
 [data-ui] h1, [data-ui] h2, [data-ui] .stand-main strong, [data-ui] .podium strong { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
-[data-ui] .podium strong { overflow-wrap: anywhere; } /* Fallback, wenn der Browser keine deutsche Silbentrennung kann */
+/* Ranking-Podest: weiche Trennstellen kommen aus softName() in page.tsx. */
+.app.no-now { padding-bottom: calc(118px + env(safe-area-inset-bottom)); } /* Ranking: ohne „Jetzt hier“-Leiste */
 
 /* Eyebrow: volles Gold (Kontrast ≥ 4.5:1), kein Dauer-Schimmer, ruhigere Laufweite */
 [data-ui] .shiny { color: var(--amber); background: none; -webkit-background-clip: border-box; background-clip: border-box; animation: none; letter-spacing: .08em; }

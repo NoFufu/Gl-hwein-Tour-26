@@ -12,8 +12,8 @@ const meters = (a: [number, number], b: [number, number]) => {
 };
 
 /** Nach dem Bewerten: Wohin als Nächstes? Die Wahl wird für alle als "Jetzt hier" gesetzt. */
-export default function NextPicker({ stands, current, suggestion, ownRated, byStand, groupSize, onPick, onClose }: {
-  stands: Stand[]; current: Stand; suggestion: string; ownRated: Set<string>; byStand: Record<string, Review[]>; groupSize: number;
+export default function NextPicker({ stands, current, suggestion, ownRated, byStand, onPick, onClose }: {
+  stands: Stand[]; current: Stand; suggestion: string; ownRated: Set<string>; byStand: Record<string, Review[]>;
   onPick: (id: string) => void; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -34,7 +34,7 @@ export default function NextPicker({ stands, current, suggestion, ownRated, bySt
         <div className="sheet-top"><h2 id="next-title">Wohin als Nächstes?</h2><button type="button" className="icon-btn" aria-label="Schließen" onClick={onClose}><X size={20} /></button></div>
         <div className="next-progress">
           <span className="stack">{here.slice(0, 5).map(r => <Avatar key={r.id} name={r.author} size={26} />)}</span>
-          <p><strong>{current.name}</strong>: {groupSize > 1 ? `${Math.min(here.length, groupSize)} von ${groupSize} haben bewertet` : `${here.length} ${here.length === 1 ? 'Bewertung' : 'Bewertungen'}`}.{groupSize > 1 && here.length < groupSize ? ' Wartet ihr noch auf jemanden?' : ' Alle fertig!'}</p>
+          <p><strong>{current.name}</strong>: {here.length ? `bewertet von ${here.map(r => r.author).join(', ').replace(/, ([^,]*)$/, ' und $1')}.` : 'noch keine Bewertung.'}</p>
         </div>
         <p className="muted">Der gewählte Stand wird bei allen als „Jetzt hier“ gesetzt.</p>
         <ul className="next-list">
