@@ -47,7 +47,7 @@ Playfair Display (Schneekugel). Betonung („26.“) per Farbe in derselben Schr
 
 | Stufe | Größe / Zeilenhöhe | Gewicht | Einsatz |
 |---|---|---|---|
-| `display-xl` | clamp(44, 13vw, 64) / .95 | 650 | Hero „Tour de Glüh.“ |
+| `display-xl` | clamp(44, 13vw, 64) / .95 | 650 | Hero „Tour de Glüh 26.“ |
 | `display-lg` | 36 / 1.05 | 600 | Seitentitel (Ranking, Fotos, Gruppe) |
 | `title` | 22 / 1.15 | 600 | Kartenüberschriften, Sheet-Titel |
 | `score` | 30–56 / 1 | 600, lining nums | Schnitt, Podium |
