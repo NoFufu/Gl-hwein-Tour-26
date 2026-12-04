@@ -925,3 +925,6 @@ li.ok .guide-icon { background: rgba(var(--pine-rgb), .16); color: var(--pine); 
 .group-list-main small { font-size: 13px; }
 .group-list-actions { display: flex; gap: 6px; }
 .group-list .icon-btn { color: var(--muted); }
+
+/* Zweite Titelzeile „Glüh 26.“ in kursiver Fraunces, in jedem Design als Kontrast zu „Tour de“. */
+:root[data-ui] .hero h1 .hero-alt, :root[data-ui] .hero h1 .hero-alt em { font-family: 'Fraunces Variable', Georgia, serif; font-style: italic; font-weight: 600; letter-spacing: -.01em; font-variation-settings: 'SOFT' 100, 'opsz' 144; }
