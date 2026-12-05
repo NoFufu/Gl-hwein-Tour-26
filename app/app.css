@@ -981,3 +981,11 @@ html.map-big-open, html.map-big-open body { overflow: hidden; }
 .missing-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .missing-list li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 13.5px; }
 .missing-done { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; margin: 14px 0 0; }
+/* Alle Fotos exportieren */
+.photo-export-start { margin-bottom: 14px; }
+.photo-export { display: grid; gap: 10px; padding: 14px; margin-bottom: 14px; }
+.photo-export[role="status"] { display: flex; align-items: center; gap: 10px; }
+.photo-export-head { display: flex; align-items: center; justify-content: space-between; }
+.photo-export p { font-size: 14px; line-height: 1.5; margin: 0; }
+.photo-export .fine { margin: 2px 0 0; }
+.photo-export-packs { display: flex; flex-wrap: wrap; gap: 8px; }
