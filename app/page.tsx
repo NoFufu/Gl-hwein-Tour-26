@@ -14,6 +14,7 @@ import StyleSheet from '../components/StyleSheet';
 import Onboarding, { type NewGroup } from '../components/Onboarding';
 import PaperArch from '../components/PaperArch';
 import PhotoViewer, { type ViewerState } from '../components/PhotoViewer';
+import PhotoExport from '../components/PhotoExport';
 import { exportBackup, exportCsv } from '../lib/export';
 import { applyTheme, CUP_KEY, DEFAULT_THEME, isCupChoice, THEME_KEY, themeById, type CupChoice } from '../lib/themes';
 import Avatar from '../components/ui/Avatar';
@@ -614,6 +615,7 @@ export default function Home() {
             <button type="button" className="btn ghost" onClick={() => startPhotos(nowStand)} aria-label={`Foto bei ${nowStand.name}, ohne Bewertung`}><Camera size={17} /> <span>Foto am Stand</span></button>
             <button type="button" className="btn ghost" onClick={() => startPhotos(tourStand)}><ImagePlus size={17} /> <span>Foto ohne Stand</span></button>
           </div>
+          <PhotoExport photos={photos} group={group || 'lokal'} notify={notify} />
           {photos.length === 0 && <div className="card empty-card"><Camera size={30} /><h2>Noch keine Fotos</h2><p>Mach ein Foto, mit oder ohne Bewertung, oder einfach so von unterwegs.</p></div>}
           <div className="masonry">
             {photos.map((p, i) => (
